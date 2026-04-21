@@ -2,7 +2,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Screen, Text, Button, Card, Divider } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
-import { useRidePosts, useMyInterests } from '@/hooks/useRidePosts';
+import { useRidePosts, useMyInterests, type RidePostWithCreator } from '@/hooks/useRidePosts';
 import { useSession } from '@/stores/session';
 import { calculateRideCost } from '@/lib/cost';
 
@@ -38,6 +38,59 @@ function postCostForViewer(
   }
 }
 
+type OpenPostCardProps = {
+  post: RidePostWithCreator;
+  amCreator: boolean;
+  amJoined: boolean;
+};
+
+function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
+  const seatsLeft = Math.max(0, (p.max_seats ?? 0) - p.joined_count);
+  const costEach = postCostForViewer(
+    p.distance_mi, p.mpg, p.price_per_gal,
+    p.joined_count, amJoined, amCreator,
+  );
+  const collecting = amCreator && costEach !== null ? costEach * p.joined_count : null;
+  const amountLabel = amCreator
+    ? 'You collect'
+    : amJoined
+      ? 'You owe'
+      : seatsLeft > 0
+        ? 'If you join'
+        : 'Cost each';
+  const amountValue = amCreator ? collecting : costEach;
+
+  return (
+    <Link href={{ pathname: '/ride-post/[id]', params: { id: p.id } }} asChild>
+      <Pressable>
+        <Card className="gap-2">
+          <View className="flex-row items-center justify-between">
+            <Text variant="label">{amCreator ? 'Open ride (yours)' : 'Open ride'}</Text>
+            <Text variant="muted">
+              {amCreator ? 'driver' : (p.creator.display_name ?? p.creator.friend_code)}
+            </Text>
+          </View>
+          <Text variant="title">{p.dest_label}</Text>
+          <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
+          <View className="flex-row items-center justify-between">
+            <Text variant="muted">
+              {p.joined_count} / {p.max_seats ?? '—'} seats
+              {seatsLeft > 0 ? ` · ${seatsLeft} left` : ' · full'}
+            </Text>
+            {amountValue !== null ? (
+              <View className="items-end">
+                <Text variant="muted" className="text-xs">{amountLabel}</Text>
+                <Text variant="body">${amountValue}</Text>
+              </View>
+            ) : null}
+          </View>
+          {p.notes ? <Text variant="muted">{p.notes}</Text> : null}
+        </Card>
+      </Pressable>
+    </Link>
+  );
+}
+
 export default function RidesScreen() {
   const { data: rides, isLoading } = useRides();
   const { data: myShares } = useMyParticipations();
@@ -45,6 +98,10 @@ export default function RidesScreen() {
   const { data: myInterests } = useMyInterests();
   const userId = useSession((s) => s.user?.id);
   const router = useRouter();
+
+  const friendOpenPosts = (posts ?? []).filter((p) => p.creator_id !== userId);
+  const myOpenPosts = (posts ?? []).filter((p) => p.creator_id === userId);
+  const hasYourContent = (rides && rides.length > 0) || myOpenPosts.length > 0;
 
   return (
     <Screen padded={false}>
@@ -67,59 +124,20 @@ export default function RidesScreen() {
       <Divider />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {posts && posts.length > 0 ? (
+        {friendOpenPosts.length > 0 ? (
           <>
             <View className="px-6 pt-4 pb-1">
               <Text variant="label">Open rides</Text>
             </View>
             <View className="px-6 py-3 gap-2">
-              {posts.map((p) => {
-                const amCreator = p.creator_id === userId;
-                const amJoined = myInterests?.has(p.id) ?? false;
-                const seatsLeft = Math.max(0, (p.max_seats ?? 0) - p.joined_count);
-                const costEach = postCostForViewer(
-                  p.distance_mi, p.mpg, p.price_per_gal,
-                  p.joined_count, amJoined, amCreator,
-                );
-                const collecting = amCreator && costEach !== null ? costEach * p.joined_count : null;
-                const amountLabel = amCreator
-                  ? 'You collect'
-                  : amJoined
-                    ? 'You owe'
-                    : seatsLeft > 0
-                      ? 'If you join'
-                      : 'Cost each';
-                const amountValue = amCreator ? collecting : costEach;
-                return (
-                  <Link key={p.id} href={{ pathname: '/ride-post/[id]', params: { id: p.id } }} asChild>
-                    <Pressable>
-                      <Card className="gap-2">
-                        <View className="flex-row items-center justify-between">
-                          <Text variant="label">Open ride</Text>
-                          <Text variant="muted">
-                            {amCreator ? 'you' : (p.creator.display_name ?? p.creator.friend_code)}
-                          </Text>
-                        </View>
-                        <Text variant="title">{p.dest_label}</Text>
-                        <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
-                        <View className="flex-row items-center justify-between">
-                          <Text variant="muted">
-                            {p.joined_count} / {p.max_seats ?? '—'} seats
-                            {seatsLeft > 0 ? ` · ${seatsLeft} left` : ' · full'}
-                          </Text>
-                          {amountValue !== null ? (
-                            <View className="items-end">
-                              <Text variant="muted" className="text-xs">{amountLabel}</Text>
-                              <Text variant="body">${amountValue}</Text>
-                            </View>
-                          ) : null}
-                        </View>
-                        {p.notes ? <Text variant="muted">{p.notes}</Text> : null}
-                      </Card>
-                    </Pressable>
-                  </Link>
-                );
-              })}
+              {friendOpenPosts.map((p) => (
+                <OpenPostCard
+                  key={p.id}
+                  post={p}
+                  amCreator={false}
+                  amJoined={myInterests?.has(p.id) ?? false}
+                />
+              ))}
             </View>
             <Divider />
           </>
@@ -131,13 +149,16 @@ export default function RidesScreen() {
 
         {isLoading ? (
           <View className="px-6 py-4"><Text variant="muted">Loading…</Text></View>
-        ) : !rides || rides.length === 0 ? (
+        ) : !hasYourContent ? (
           <View className="px-6 py-4 gap-2">
-            <Text variant="muted">No rides yet. Create one or join with a code.</Text>
+            <Text variant="muted">No rides yet. Create one, post an open ride, or join with a code.</Text>
           </View>
         ) : (
           <View className="px-6 py-3 gap-2">
-            {rides.map((item) => {
+            {myOpenPosts.map((p) => (
+              <OpenPostCard key={p.id} post={p} amCreator={true} amJoined={false} />
+            ))}
+            {(rides ?? []).map((item) => {
               const amDriver = item.driver_id === userId;
               const myShare = myShares?.[item.id];
               const amount = amDriver ? Number(item.total_cost) : (myShare ?? 0);
