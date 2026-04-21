@@ -15,7 +15,11 @@ export function useProfile() {
         .select('*')
         .eq('id', user.id)
         .single();
-      if (error) throw error;
+      if (error) {
+        console.warn('[useProfile] fetch failed:', error.message, 'userId:', user.id);
+        throw error;
+      }
+      console.log('[useProfile] got profile:', data);
       return data as Profile;
     },
   });

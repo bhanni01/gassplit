@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import Constants from 'expo-constants';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 
 Notifications.setNotificationHandler({
@@ -14,6 +14,12 @@ Notifications.setNotificationHandler({
 
 export async function registerForPushAsync(): Promise<string | null> {
   if (!Device.isDevice) return null;
+
+  // Push tokens require a development build once the project is bound to EAS.
+  // In Expo Go (no projectId), skip registration silently.
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
+    return null;
+  }
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {

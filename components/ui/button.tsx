@@ -1,5 +1,4 @@
-import { ActivityIndicator, Pressable, type PressableProps } from 'react-native';
-import { Text } from './text';
+import { ActivityIndicator, Pressable, Text, type PressableProps } from 'react-native';
 
 type Variant = 'primary' | 'secondary' | 'ghost';
 
