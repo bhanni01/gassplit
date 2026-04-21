@@ -5,31 +5,44 @@ import { Screen, Text, Input, Button } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
 export default function SignUp() {
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
   async function handleSignUp() {
+    const name = displayName.trim();
+    if (!name) {
+      setError('Please enter a name');
+      return;
+    }
+    if (!email.trim()) {
+      setError('Please enter an email');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setInfo(null);
+
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
-      options: { data: { display_name: displayName } },
+      options: { data: { display_name: name } },
     });
+
+    setLoading(false);
+
     if (error) {
       setError(error.message);
-      setLoading(false);
       return;
     }
-    if (data.user && displayName) {
-      await supabase.from('profiles').update({ display_name: displayName }).eq('id', data.user.id);
-    }
-    setLoading(false);
     if (!data.session) {
       setInfo('Check your email to confirm your account.');
     }
@@ -44,7 +57,13 @@ export default function SignUp() {
         </View>
 
         <View className="gap-4">
-          <Input label="Name" value={displayName} onChangeText={setDisplayName} placeholder="Your name" />
+          <Input
+            label="Name"
+            value={displayName}
+            onChangeText={setDisplayName}
+            placeholder="Your name"
+            autoCapitalize="words"
+          />
           <Input
             label="Email"
             value={email}
