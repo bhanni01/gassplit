@@ -164,6 +164,21 @@ export default function RidePostDetail() {
               </View>
             </>
           ) : null}
+          {amCreator && currentCostPerRider ? (
+            <>
+              <Divider />
+              <View className="flex-row justify-between">
+                <Text variant="label">You collect</Text>
+                <Text variant="title">${currentCostPerRider.perPassenger * joinedCount}</Text>
+              </View>
+              {fullCostPerRider && joinedCount < maxSeats ? (
+                <View className="flex-row justify-between">
+                  <Text variant="muted">If fully booked</Text>
+                  <Text variant="body">${fullCostPerRider.perPassenger * maxSeats}</Text>
+                </View>
+              ) : null}
+            </>
+          ) : null}
         </Card>
 
         {post.notes ? (

@@ -81,13 +81,15 @@ export default function RidesScreen() {
                   p.distance_mi, p.mpg, p.price_per_gal,
                   p.joined_count, amJoined, amCreator,
                 );
+                const collecting = amCreator && costEach !== null ? costEach * p.joined_count : null;
                 const amountLabel = amCreator
-                  ? 'Cost each'
+                  ? 'You collect'
                   : amJoined
                     ? 'You owe'
                     : seatsLeft > 0
                       ? 'If you join'
                       : 'Cost each';
+                const amountValue = amCreator ? collecting : costEach;
                 return (
                   <Link key={p.id} href={{ pathname: '/ride-post/[id]', params: { id: p.id } }} asChild>
                     <Pressable>
@@ -105,10 +107,10 @@ export default function RidesScreen() {
                             {p.joined_count} / {p.max_seats ?? '—'} seats
                             {seatsLeft > 0 ? ` · ${seatsLeft} left` : ' · full'}
                           </Text>
-                          {costEach !== null ? (
+                          {amountValue !== null ? (
                             <View className="items-end">
                               <Text variant="muted" className="text-xs">{amountLabel}</Text>
-                              <Text variant="body">${costEach}</Text>
+                              <Text variant="body">${amountValue}</Text>
                             </View>
                           ) : null}
                         </View>
