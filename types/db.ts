@@ -77,6 +77,10 @@ export type RidePost = {
   scheduled_for: string;
   notes: string | null;
   status: RidePostStatus;
+  distance_mi: number | null;
+  mpg: number | null;
+  price_per_gal: number | null;
+  max_seats: number | null;
   created_at: string;
 };
 

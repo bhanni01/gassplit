@@ -5,6 +5,7 @@ import type { Profile, RidePost, RidePostKind } from '@/types/db';
 
 export type RidePostWithCreator = RidePost & {
   creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+  joined_count: number;
 };
 
 export function useRidePosts() {
@@ -16,12 +17,18 @@ export function useRidePosts() {
       const nowIso = new Date().toISOString();
       const { data, error } = await supabase
         .from('ride_posts')
-        .select('*, creator:creator_id(id, display_name, friend_code)')
+        .select('*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(user_id)')
         .eq('status', 'open')
         .gte('scheduled_for', nowIso)
         .order('scheduled_for', { ascending: true });
       if (error) throw error;
-      return (data ?? []) as unknown as RidePostWithCreator[];
+      return ((data ?? []) as unknown as (RidePost & {
+        creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+        interests: { user_id: string }[];
+      })[]).map((p) => ({
+        ...p,
+        joined_count: p.interests?.length ?? 0,
+      }));
     },
   });
 }
@@ -86,6 +93,10 @@ export type CreateRidePostInput = {
   dest_label: string;
   scheduled_for: string;
   notes?: string;
+  distance_mi: number;
+  mpg: number;
+  price_per_gal: number;
+  max_seats: number;
 };
 
 export function useCreateRidePost() {
@@ -106,6 +117,38 @@ export function useCreateRidePost() {
   });
 }
 
+export function useJoinRidePost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (postId: string) => {
+      const { error } = await supabase.rpc('join_ride_post', { p_post_id: postId });
+      if (error) throw error;
+    },
+    onSuccess: (_d, postId) => {
+      qc.invalidateQueries({ queryKey: ['ride-posts'] });
+      qc.invalidateQueries({ queryKey: ['ride-post', postId] });
+      qc.invalidateQueries({ queryKey: ['ride-post-interests', postId] });
+      qc.invalidateQueries({ queryKey: ['my-ride-post-interests'] });
+    },
+  });
+}
+
+export function useLeaveRidePost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (postId: string) => {
+      const { error } = await supabase.rpc('leave_ride_post', { p_post_id: postId });
+      if (error) throw error;
+    },
+    onSuccess: (_d, postId) => {
+      qc.invalidateQueries({ queryKey: ['ride-posts'] });
+      qc.invalidateQueries({ queryKey: ['ride-post', postId] });
+      qc.invalidateQueries({ queryKey: ['ride-post-interests', postId] });
+      qc.invalidateQueries({ queryKey: ['my-ride-post-interests'] });
+    },
+  });
+}
+
 export function useCancelRidePost() {
   const qc = useQueryClient();
   return useMutation({
@@ -123,29 +166,3 @@ export function useCancelRidePost() {
   });
 }
 
-export function useToggleInterest() {
-  const user = useSession((s) => s.user);
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ postId, on }: { postId: string; on: boolean }) => {
-      if (!user?.id) throw new Error('not authenticated');
-      if (on) {
-        const { error } = await supabase
-          .from('ride_post_interests')
-          .insert({ post_id: postId, user_id: user.id });
-        if (error && !error.message.includes('duplicate')) throw error;
-      } else {
-        const { error } = await supabase
-          .from('ride_post_interests')
-          .delete()
-          .eq('post_id', postId)
-          .eq('user_id', user.id);
-        if (error) throw error;
-      }
-    },
-    onSuccess: (_d, { postId }) => {
-      qc.invalidateQueries({ queryKey: ['my-ride-post-interests'] });
-      qc.invalidateQueries({ queryKey: ['ride-post-interests', postId] });
-    },
-  });
-}

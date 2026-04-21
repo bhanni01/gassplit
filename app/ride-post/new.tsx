@@ -1,28 +1,72 @@
-import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Screen, Text, Input, Button, Card, Header, DateTimeField } from '@/components/ui';
+import { Screen, Text, Input, Button, Card, Header, DateTimeField, Divider } from '@/components/ui';
 import { useCreateRidePost } from '@/hooks/useRidePosts';
-import type { RidePostKind } from '@/types/db';
+import { useVehicles } from '@/hooks/useVehicles';
+import { calculateRideCost } from '@/lib/cost';
 
 export default function NewRidePost() {
-  const [kind, setKind] = useState<RidePostKind>('passengers_wanted');
-  const [destLabel, setDestLabel] = useState('');
-  const [notes, setNotes] = useState('');
-  const [scheduledFor, setScheduledFor] = useState<Date>(new Date());
   const create = useCreateRidePost();
+  const { data: vehicles } = useVehicles();
+
+  const [destLabel, setDestLabel] = useState('');
+  const [scheduledFor, setScheduledFor] = useState<Date>(new Date());
+  const [distance, setDistance] = useState('');
+  const [vehicleId, setVehicleId] = useState<string | undefined>();
+  const [customMpg, setCustomMpg] = useState('');
+  const [pricePerGal, setPricePerGal] = useState('');
+  const [maxSeats, setMaxSeats] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const vehicle = vehicles?.find((v) => v.id === vehicleId);
+  const mpgEffective = vehicle ? vehicle.mpg : Number(customMpg);
+  const seats = Number(maxSeats);
+
+  // Preview cost split across the *max* seats so the creator sees the
+  // best-case (fully-booked) per-person number up-front.
+  const preview = useMemo(() => {
+    const d = Number(distance);
+    const p = Number(pricePerGal);
+    if (
+      !Number.isFinite(d) || d <= 0 ||
+      !Number.isFinite(mpgEffective) || mpgEffective <= 0 ||
+      !Number.isFinite(p) || p < 0 ||
+      !Number.isInteger(seats) || seats < 1
+    ) return null;
+    try {
+      return calculateRideCost({
+        distanceMi: d, mpg: mpgEffective, pricePerGal: p, passengerCount: seats,
+      });
+    } catch {
+      return null;
+    }
+  }, [distance, mpgEffective, pricePerGal, seats]);
+
+  const canSubmit = !!(
+    destLabel.trim() &&
+    Number(distance) > 0 &&
+    mpgEffective > 0 &&
+    Number(pricePerGal) >= 0 &&
+    Number.isInteger(seats) && seats > 0 &&
+    preview
+  );
 
   async function handleSubmit() {
-    if (!destLabel.trim()) {
-      Alert.alert('Missing destination');
+    if (!canSubmit || !preview) {
+      Alert.alert('Complete all fields', 'Destination, distance, MPG, price, and seat count are required.');
       return;
     }
     try {
       await create.mutateAsync({
-        kind,
+        kind: 'passengers_wanted',
         dest_label: destLabel.trim(),
         scheduled_for: scheduledFor.toISOString(),
         notes: notes.trim() || undefined,
+        distance_mi: Number(distance),
+        mpg: mpgEffective,
+        price_per_gal: Number(pricePerGal),
+        max_seats: seats,
       });
       router.back();
     } catch (e: unknown) {
@@ -35,42 +79,64 @@ export default function NewRidePost() {
       <View className="gap-6">
         <View className="gap-2">
           <Text variant="display">Post open ride</Text>
-          <Text variant="muted">Let your friends know you're looking.</Text>
-        </View>
-
-        <View className="gap-3">
-          <Text variant="label">I'm looking for</Text>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <Button
-                label="Driver"
-                variant={kind === 'driver_wanted' ? 'primary' : 'secondary'}
-                onPress={() => setKind('driver_wanted')}
-              />
-            </View>
-            <View className="flex-1">
-              <Button
-                label="Passengers"
-                variant={kind === 'passengers_wanted' ? 'primary' : 'secondary'}
-                onPress={() => setKind('passengers_wanted')}
-              />
-            </View>
-          </View>
+          <Text variant="muted">You're driving. Friends can join — cost splits live as seats fill.</Text>
         </View>
 
         <Card className="gap-4">
           <Input label="Destination" value={destLabel} onChangeText={setDestLabel} placeholder="Portland, OR" />
           <DateTimeField label="When" value={scheduledFor} onChange={setScheduledFor} />
-          <Input
-            label="Notes (optional)"
-            value={notes}
-            onChangeText={setNotes}
-            placeholder={kind === 'passengers_wanted' ? 'I have 3 seats' : "Leaving early, need to be back by 6pm"}
-            multiline
-          />
+          <Input label="Distance (mi)" value={distance} onChangeText={setDistance} keyboardType="decimal-pad" placeholder="340" />
         </Card>
 
-        <Button label="Post" onPress={handleSubmit} loading={create.isPending} />
+        <View className="gap-3">
+          <Text variant="label">Vehicle</Text>
+          {vehicles && vehicles.length > 0 ? (
+            vehicles.map((v) => (
+              <Pressable key={v.id} onPress={() => setVehicleId(v.id === vehicleId ? undefined : v.id)}>
+                <Card className={`flex-row items-center justify-between ${v.id === vehicleId ? 'border-ink dark:border-paper' : ''}`}>
+                  <View>
+                    <Text variant="body">{v.nickname ?? (`${v.year ?? ''} ${v.make ?? ''} ${v.model ?? ''}`.trim() || 'Vehicle')}</Text>
+                    <Text variant="muted">{Number(v.mpg).toFixed(0)} mpg</Text>
+                  </View>
+                  {v.id === vehicleId ? <Text variant="body">✓</Text> : null}
+                </Card>
+              </Pressable>
+            ))
+          ) : (
+            <Text variant="muted">No saved vehicles — enter MPG manually below.</Text>
+          )}
+          {!vehicleId ? (
+            <Input label="Or enter MPG" value={customMpg} onChangeText={setCustomMpg} keyboardType="decimal-pad" placeholder="30" />
+          ) : null}
+        </View>
+
+        <Card className="gap-4">
+          <Input label="Gas price ($/gal)" value={pricePerGal} onChangeText={setPricePerGal} keyboardType="decimal-pad" placeholder="4.50" />
+          <Input label="Available seats" value={maxSeats} onChangeText={setMaxSeats} keyboardType="number-pad" placeholder="3" />
+          <Input label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Leaving early, need to be back by 6pm" multiline />
+        </Card>
+
+        <Divider />
+
+        <Card className="gap-2">
+          <Text variant="label">Cost preview (if fully booked)</Text>
+          {preview ? (
+            <>
+              <View className="flex-row justify-between">
+                <Text variant="muted">Total</Text>
+                <Text variant="body">${preview.totalCost}</Text>
+              </View>
+              <View className="flex-row justify-between">
+                <Text variant="muted">Per passenger</Text>
+                <Text variant="title">${preview.perPassenger}</Text>
+              </View>
+            </>
+          ) : (
+            <Text variant="muted">Fill in distance, MPG, price, and seats.</Text>
+          )}
+        </Card>
+
+        <Button label="Post" onPress={handleSubmit} loading={create.isPending} disabled={!canSubmit} />
       </View>
     </Screen>
   );

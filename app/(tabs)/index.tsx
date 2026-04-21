@@ -2,13 +2,9 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Screen, Text, Button, Card, Divider } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
-import { useRidePosts } from '@/hooks/useRidePosts';
+import { useRidePosts, useMyInterests } from '@/hooks/useRidePosts';
 import { useSession } from '@/stores/session';
-
-const KIND_SHORT = {
-  driver_wanted: 'Needs driver',
-  passengers_wanted: 'Needs passengers',
-};
+import { calculateRideCost } from '@/lib/cost';
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
@@ -20,10 +16,33 @@ function formatDateTime(iso: string): string {
   });
 }
 
+function postCostForViewer(
+  distance: number | null,
+  mpg: number | null,
+  price: number | null,
+  joinedCount: number,
+  amJoined: boolean,
+  amCreator: boolean,
+): number | null {
+  if (!distance || !mpg || price === null) return null;
+  const passCount = amJoined || amCreator ? Math.max(joinedCount, 1) : joinedCount + 1;
+  try {
+    return calculateRideCost({
+      distanceMi: distance,
+      mpg,
+      pricePerGal: price,
+      passengerCount: passCount,
+    }).perPassenger;
+  } catch {
+    return null;
+  }
+}
+
 export default function RidesScreen() {
   const { data: rides, isLoading } = useRides();
   const { data: myShares } = useMyParticipations();
   const { data: posts } = useRidePosts();
+  const { data: myInterests } = useMyInterests();
   const userId = useSession((s) => s.user?.id);
   const router = useRouter();
 
@@ -54,23 +73,51 @@ export default function RidesScreen() {
               <Text variant="label">Open rides</Text>
             </View>
             <View className="px-6 py-3 gap-2">
-              {posts.map((p) => (
-                <Link key={p.id} href={{ pathname: '/ride-post/[id]', params: { id: p.id } }} asChild>
-                  <Pressable>
-                    <Card className="gap-2">
-                      <View className="flex-row items-center justify-between">
-                        <Text variant="label">{KIND_SHORT[p.kind]}</Text>
-                        <Text variant="muted">
-                          {p.creator_id === userId ? 'you' : (p.creator.display_name ?? p.creator.friend_code)}
-                        </Text>
-                      </View>
-                      <Text variant="title">{p.dest_label}</Text>
-                      <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
-                      {p.notes ? <Text variant="muted">{p.notes}</Text> : null}
-                    </Card>
-                  </Pressable>
-                </Link>
-              ))}
+              {posts.map((p) => {
+                const amCreator = p.creator_id === userId;
+                const amJoined = myInterests?.has(p.id) ?? false;
+                const seatsLeft = Math.max(0, (p.max_seats ?? 0) - p.joined_count);
+                const costEach = postCostForViewer(
+                  p.distance_mi, p.mpg, p.price_per_gal,
+                  p.joined_count, amJoined, amCreator,
+                );
+                const amountLabel = amCreator
+                  ? 'Cost each'
+                  : amJoined
+                    ? 'You owe'
+                    : seatsLeft > 0
+                      ? 'If you join'
+                      : 'Cost each';
+                return (
+                  <Link key={p.id} href={{ pathname: '/ride-post/[id]', params: { id: p.id } }} asChild>
+                    <Pressable>
+                      <Card className="gap-2">
+                        <View className="flex-row items-center justify-between">
+                          <Text variant="label">Open ride</Text>
+                          <Text variant="muted">
+                            {amCreator ? 'you' : (p.creator.display_name ?? p.creator.friend_code)}
+                          </Text>
+                        </View>
+                        <Text variant="title">{p.dest_label}</Text>
+                        <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
+                        <View className="flex-row items-center justify-between">
+                          <Text variant="muted">
+                            {p.joined_count} / {p.max_seats ?? '—'} seats
+                            {seatsLeft > 0 ? ` · ${seatsLeft} left` : ' · full'}
+                          </Text>
+                          {costEach !== null ? (
+                            <View className="items-end">
+                              <Text variant="muted" className="text-xs">{amountLabel}</Text>
+                              <Text variant="body">${costEach}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        {p.notes ? <Text variant="muted">{p.notes}</Text> : null}
+                      </Card>
+                    </Pressable>
+                  </Link>
+                );
+              })}
             </View>
             <Divider />
           </>

@@ -5,10 +5,12 @@ import {
   useRidePost,
   useRidePostInterests,
   useMyInterests,
-  useToggleInterest,
+  useJoinRidePost,
+  useLeaveRidePost,
   useCancelRidePost,
 } from '@/hooks/useRidePosts';
 import { useSession } from '@/stores/session';
+import { calculateRideCost } from '@/lib/cost';
 
 function formatDateTime(iso: string): string {
   try {
@@ -24,17 +26,22 @@ function formatDateTime(iso: string): string {
   }
 }
 
-const KIND_LABEL = {
-  driver_wanted: 'Looking for a driver',
-  passengers_wanted: 'Looking for passengers',
-};
+function tryCost(distance: number | null, mpg: number | null, price: number | null, passCount: number) {
+  if (!distance || !mpg || price === null || passCount < 1) return null;
+  try {
+    return calculateRideCost({ distanceMi: distance, mpg, pricePerGal: price, passengerCount: passCount });
+  } catch {
+    return null;
+  }
+}
 
 export default function RidePostDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: post, isLoading } = useRidePost(id);
   const { data: interests } = useRidePostInterests(id);
   const { data: myInterests } = useMyInterests();
-  const toggle = useToggleInterest();
+  const join = useJoinRidePost();
+  const leave = useLeaveRidePost();
   const cancel = useCancelRidePost();
   const userId = useSession((s) => s.user?.id);
 
@@ -47,10 +54,36 @@ export default function RidePostDetail() {
   }
 
   const amCreator = post.creator_id === userId;
-  const amInterested = myInterests?.has(post.id) ?? false;
+  const amJoined = myInterests?.has(post.id) ?? false;
+  const joinedCount = interests?.length ?? 0;
+  const maxSeats = post.max_seats ?? 0;
+  const seatsLeft = Math.max(0, maxSeats - joinedCount);
 
-  function handleToggle() {
-    toggle.mutate({ postId: post!.id, on: !amInterested });
+  // If I haven't joined and there's room, cost-if-I-join uses (joined + 1) passengers.
+  // Otherwise, show the current split.
+  const costForMe = tryCost(
+    post.distance_mi,
+    post.mpg,
+    post.price_per_gal,
+    amJoined || amCreator ? Math.max(joinedCount, 1) : joinedCount + 1,
+  );
+  const currentCostPerRider = tryCost(post.distance_mi, post.mpg, post.price_per_gal, Math.max(joinedCount, 1));
+  const fullCostPerRider = maxSeats > 0 ? tryCost(post.distance_mi, post.mpg, post.price_per_gal, maxSeats) : null;
+
+  async function handleJoin() {
+    try {
+      await join.mutateAsync(post!.id);
+    } catch (e: unknown) {
+      Alert.alert('Could not join', e instanceof Error ? e.message : 'Unknown error');
+    }
+  }
+
+  async function handleLeave() {
+    try {
+      await leave.mutateAsync(post!.id);
+    } catch (e: unknown) {
+      Alert.alert('Could not leave', e instanceof Error ? e.message : 'Unknown error');
+    }
   }
 
   function handleCancel() {
@@ -75,13 +108,63 @@ export default function RidePostDetail() {
     <Screen scroll header={<Header variant="back" />}>
       <View className="gap-6">
         <View className="gap-2">
-          <Text variant="label">{KIND_LABEL[post.kind]}</Text>
+          <Text variant="label">Open ride</Text>
           <Text variant="display">{post.dest_label}</Text>
           <Text variant="muted">
-            {formatDateTime(post.scheduled_for)} · posted by{' '}
+            {formatDateTime(post.scheduled_for)} · driver{' '}
             {amCreator ? 'you' : (post.creator.display_name ?? post.creator.friend_code)}
           </Text>
         </View>
+
+        <Card className="gap-3">
+          <View className="flex-row justify-between">
+            <Text variant="muted">Distance</Text>
+            <Text variant="body">{post.distance_mi ? `${Number(post.distance_mi).toFixed(1)} mi` : '—'}</Text>
+          </View>
+          <View className="flex-row justify-between">
+            <Text variant="muted">MPG</Text>
+            <Text variant="body">{post.mpg ? Number(post.mpg).toFixed(0) : '—'}</Text>
+          </View>
+          <View className="flex-row justify-between">
+            <Text variant="muted">Gas price</Text>
+            <Text variant="body">{post.price_per_gal !== null ? `$${Number(post.price_per_gal).toFixed(2)}/gal` : '—'}</Text>
+          </View>
+          <Divider />
+          <View className="flex-row justify-between">
+            <Text variant="muted">Seats</Text>
+            <Text variant="body">{joinedCount} / {maxSeats} filled · {seatsLeft} left</Text>
+          </View>
+          {currentCostPerRider ? (
+            <View className="flex-row justify-between">
+              <Text variant="muted">Current cost each</Text>
+              <Text variant="body">${currentCostPerRider.perPassenger}</Text>
+            </View>
+          ) : null}
+          {fullCostPerRider ? (
+            <View className="flex-row justify-between">
+              <Text variant="muted">Cost if full</Text>
+              <Text variant="body">${fullCostPerRider.perPassenger}</Text>
+            </View>
+          ) : null}
+          {!amCreator && !amJoined && costForMe ? (
+            <>
+              <Divider />
+              <View className="flex-row justify-between">
+                <Text variant="label">Your cost if you join</Text>
+                <Text variant="title">${costForMe.perPassenger}</Text>
+              </View>
+            </>
+          ) : null}
+          {amJoined && costForMe ? (
+            <>
+              <Divider />
+              <View className="flex-row justify-between">
+                <Text variant="label">You owe</Text>
+                <Text variant="title">${costForMe.perPassenger}</Text>
+              </View>
+            </>
+          ) : null}
+        </Card>
 
         {post.notes ? (
           <Card>
@@ -89,14 +172,12 @@ export default function RidePostDetail() {
           </Card>
         ) : null}
 
-        <Divider />
-
         <View className="gap-3">
-          <Text variant="label">Interested ({interests?.length ?? 0})</Text>
-          {!interests || interests.length === 0 ? (
-            <Text variant="muted">No one has expressed interest yet.</Text>
+          <Text variant="label">In the ride ({joinedCount})</Text>
+          {joinedCount === 0 ? (
+            <Text variant="muted">No one has joined yet.</Text>
           ) : (
-            interests.map((i) => (
+            (interests ?? []).map((i) => (
               <Card key={i.user_id} className="flex-row items-center justify-between">
                 <Text variant="body">{i.user.display_name ?? i.user.friend_code}</Text>
                 <Text variant="muted">{i.user.friend_code}</Text>
@@ -107,12 +188,15 @@ export default function RidePostDetail() {
 
         {amCreator ? (
           <Button label="Cancel post" variant="ghost" onPress={handleCancel} />
+        ) : amJoined ? (
+          <Button label="Leave ride" variant="secondary" onPress={handleLeave} loading={leave.isPending} />
+        ) : seatsLeft === 0 ? (
+          <Button label="Ride is full" variant="secondary" disabled />
         ) : (
           <Button
-            label={amInterested ? "Remove my interest" : "I'm interested"}
-            variant={amInterested ? 'secondary' : 'primary'}
-            onPress={handleToggle}
-            loading={toggle.isPending}
+            label={costForMe ? `Join · $${costForMe.perPassenger}` : 'Join ride'}
+            onPress={handleJoin}
+            loading={join.isPending}
           />
         )}
       </View>
