@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Screen, Text, Input, Button, Card } from '@/components/ui';
+import { Screen, Text, Input, Button, Card, Header } from '@/components/ui';
 import { useVehicle, useUpsertVehicle, useDeleteVehicle } from '@/hooks/useVehicles';
 
 export default function EditVehicle() {
@@ -56,10 +56,10 @@ export default function EditVehicle() {
     ]);
   }
 
-  if (isLoading) return <Screen><Text variant="muted">Loading…</Text></Screen>;
+  if (isLoading) return <Screen header={<Header variant="back" />}><Text variant="muted">Loading…</Text></Screen>;
 
   return (
-    <Screen scroll>
+    <Screen scroll header={<Header variant="back" />}>
       <View className="gap-6">
         <Text variant="display">Edit vehicle</Text>
         <Card className="gap-4">

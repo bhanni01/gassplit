@@ -4,11 +4,12 @@ import type { ReactNode } from 'react';
 
 type Props = {
   children: ReactNode;
+  header?: ReactNode;
   scroll?: boolean;
   padded?: boolean;
 };
 
-export function Screen({ children, scroll = false, padded = true }: Props) {
+export function Screen({ children, header, scroll = false, padded = true }: Props) {
   const inner = padded ? (
     <View className="flex-1 px-6 pt-4 pb-8">{children}</View>
   ) : (
@@ -21,6 +22,7 @@ export function Screen({ children, scroll = false, padded = true }: Props) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
       >
+        {header}
         {scroll ? (
           <ScrollView
             className="flex-1"

@@ -1,18 +1,33 @@
-import { View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { Screen, Text, Card, Divider } from '@/components/ui';
-import { useRide, useRideParticipants } from '@/hooks/useRides';
+import { Alert, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Screen, Text, Card, Divider, Header, Button } from '@/components/ui';
+import { useRide, useRideParticipants, useDeleteRide } from '@/hooks/useRides';
 import { useSession } from '@/stores/session';
+
+function formatDateTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
 
 export default function RideDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: ride, isLoading } = useRide(id);
   const { data: participants } = useRideParticipants(id);
   const userId = useSession((s) => s.user?.id);
+  const deleteRide = useDeleteRide();
 
   if (isLoading || !ride) {
     return (
-      <Screen>
+      <Screen header={<Header variant="back" />}>
         <Text variant="muted">Loading…</Text>
       </Screen>
     );
@@ -20,13 +35,35 @@ export default function RideDetail() {
 
   const amDriver = ride.driver_id === userId;
 
+  function handleEdit() {
+    router.push({ pathname: '/ride/edit/[id]', params: { id } });
+  }
+
+  function handleDelete() {
+    Alert.alert('Delete ride?', 'This cannot be undone. Passengers will no longer see it.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteRide.mutateAsync(id);
+            router.back();
+          } catch (e: unknown) {
+            Alert.alert('Could not delete', e instanceof Error ? e.message : 'Unknown error');
+          }
+        },
+      },
+    ]);
+  }
+
   return (
-    <Screen scroll>
+    <Screen scroll header={<Header variant="back" />}>
       <View className="gap-6">
         <View className="gap-2">
           <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
           <Text variant="display">{ride.dest_label}</Text>
-          <Text variant="muted">Code: {ride.ride_code}</Text>
+          <Text variant="muted">{formatDateTime(ride.scheduled_for)} · Code {ride.ride_code}</Text>
         </View>
 
         <Card className="gap-3">
@@ -62,6 +99,13 @@ export default function RideDetail() {
             ))
           )}
         </View>
+
+        {amDriver ? (
+          <View className="gap-2">
+            <Button label="Edit ride" onPress={handleEdit} />
+            <Button label="Delete ride" variant="ghost" onPress={handleDelete} />
+          </View>
+        ) : null}
       </View>
     </Screen>
   );

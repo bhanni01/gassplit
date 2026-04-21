@@ -43,6 +43,7 @@ export type Ride = {
   total_cost: number;
   ride_code: string;
   status: RideStatus;
+  scheduled_for: string;
   created_at: string;
 };
 

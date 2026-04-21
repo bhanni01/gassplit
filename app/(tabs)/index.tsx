@@ -51,6 +51,15 @@ export default function RidesScreen() {
                       <Text variant="muted">{item.ride_code}</Text>
                     </View>
                     <Text variant="title">{item.dest_label}</Text>
+                    <Text variant="muted">
+                      {new Date(item.scheduled_for).toLocaleString(undefined, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </Text>
                     <View className="flex-row items-center justify-between">
                       <Text variant="muted">
                         {Number(item.distance_mi).toFixed(1)} mi · {Number(item.mpg_snapshot).toFixed(0)} mpg

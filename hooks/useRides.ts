@@ -70,6 +70,11 @@ export type CreateRideInput = {
   vehicle_id?: string;
   passenger_ids: string[];
   per_passenger: number;
+  scheduled_for: string;
+};
+
+export type UpdateRideInput = Omit<CreateRideInput, 'origin_label' | 'origin_lat' | 'origin_lng'> & {
+  id: string;
 };
 
 export function useCreateRide() {
@@ -90,9 +95,49 @@ export function useCreateRide() {
         p_vehicle_id: input.vehicle_id ?? null,
         p_passenger_ids: input.passenger_ids,
         p_per_passenger: input.per_passenger,
+        p_scheduled_for: input.scheduled_for,
       });
       if (error) throw error;
       return data as string;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['rides'] }),
+  });
+}
+
+export function useUpdateRide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: UpdateRideInput): Promise<void> => {
+      const { error } = await supabase.rpc('update_ride', {
+        p_ride_id: input.id,
+        p_dest_label: input.dest_label,
+        p_dest_lat: input.dest_lat ?? null,
+        p_dest_lng: input.dest_lng ?? null,
+        p_distance_mi: input.distance_mi,
+        p_mpg_snapshot: input.mpg_snapshot,
+        p_price_per_gal: input.price_per_gal,
+        p_total_cost: input.total_cost,
+        p_vehicle_id: input.vehicle_id ?? null,
+        p_passenger_ids: input.passenger_ids,
+        p_per_passenger: input.per_passenger,
+        p_scheduled_for: input.scheduled_for,
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_d, input) => {
+      qc.invalidateQueries({ queryKey: ['rides'] });
+      qc.invalidateQueries({ queryKey: ['ride', input.id] });
+      qc.invalidateQueries({ queryKey: ['ride-participants', input.id] });
+    },
+  });
+}
+
+export function useDeleteRide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (rideId: string): Promise<void> => {
+      const { error } = await supabase.rpc('delete_ride', { p_ride_id: rideId });
+      if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rides'] }),
   });

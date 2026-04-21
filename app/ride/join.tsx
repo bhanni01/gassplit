@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
-import { Screen, Text, Input, Button } from '@/components/ui';
+import { Screen, Text, Input, Button, Header } from '@/components/ui';
 import { useJoinRideByCode } from '@/hooks/useRides';
 
 export default function JoinRide() {
@@ -19,7 +19,7 @@ export default function JoinRide() {
   }
 
   return (
-    <Screen>
+    <Screen header={<Header variant="close" />}>
       <View className="flex-1 justify-center gap-6">
         <View className="gap-2">
           <Text variant="display">Join ride</Text>

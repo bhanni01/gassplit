@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
-import { Screen, Text, Input, Button, Card } from '@/components/ui';
+import { Screen, Text, Input, Button, Card, Header } from '@/components/ui';
 import { useUpsertVehicle } from '@/hooks/useVehicles';
 import { listYears, listMakes, listModels, listVehicleOptions, getCombinedMpg } from '@/lib/mpg';
 
@@ -59,7 +59,7 @@ export default function NewVehicle() {
   }
 
   return (
-    <Screen scroll>
+    <Screen scroll header={<Header variant="close" />}>
       <View className="gap-6">
         <View className="gap-2">
           <Text variant="display">Add vehicle</Text>
