@@ -14,7 +14,7 @@ export function useFriends() {
         .select('friend:friend_id(*)')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return (data ?? []).map((r: { friend: Profile }) => r.friend);
+      return ((data ?? []) as unknown as { friend: Profile }[]).map((r) => r.friend);
     },
   });
 }

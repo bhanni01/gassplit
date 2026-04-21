@@ -103,7 +103,7 @@ export default function NewRide() {
                   }`}
                 >
                   <View>
-                    <Text variant="body">{v.nickname ?? `${v.year ?? ''} ${v.make ?? ''} ${v.model ?? ''}`.trim() || 'Vehicle'}</Text>
+                    <Text variant="body">{v.nickname ?? (`${v.year ?? ''} ${v.make ?? ''} ${v.model ?? ''}`.trim() || 'Vehicle')}</Text>
                     <Text variant="muted">{Number(v.mpg).toFixed(0)} mpg</Text>
                   </View>
                   {v.id === vehicleId ? <Text variant="body">✓</Text> : null}

@@ -46,7 +46,7 @@ export default function ProfileScreen() {
               <Pressable>
                 <Card className="flex-row items-center justify-between">
                   <View>
-                    <Text variant="body">{item.nickname ?? `${item.year ?? ''} ${item.make ?? ''} ${item.model ?? ''}`.trim() || 'Vehicle'}</Text>
+                    <Text variant="body">{item.nickname ?? (`${item.year ?? ''} ${item.make ?? ''} ${item.model ?? ''}`.trim() || 'Vehicle')}</Text>
                     <Text variant="muted">{Number(item.mpg).toFixed(0)} mpg</Text>
                   </View>
                 </Card>
