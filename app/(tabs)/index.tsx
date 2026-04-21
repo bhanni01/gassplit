@@ -23,6 +23,7 @@ function postCostForViewer(
   joinedCount: number,
   amJoined: boolean,
   amCreator: boolean,
+  extrasTotal: number,
 ): number | null {
   if (!distance || !mpg || price === null) return null;
   const passCount = amJoined || amCreator ? Math.max(joinedCount, 1) : joinedCount + 1;
@@ -32,6 +33,7 @@ function postCostForViewer(
       mpg,
       pricePerGal: price,
       passengerCount: passCount,
+      extrasTotal,
     }).perPassenger;
   } catch {
     return null;
@@ -46,9 +48,10 @@ type OpenPostCardProps = {
 
 function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
   const seatsLeft = Math.max(0, (p.max_seats ?? 0) - p.joined_count);
+  const extrasTotal = Number(p.tolls_amount ?? 0) + Number(p.extras_amount ?? 0);
   const costEach = postCostForViewer(
     p.distance_mi, p.mpg, p.price_per_gal,
-    p.joined_count, amJoined, amCreator,
+    p.joined_count, amJoined, amCreator, extrasTotal,
   );
   const collecting = amCreator && costEach !== null ? costEach * p.joined_count : null;
   const amountLabel = amCreator

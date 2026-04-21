@@ -18,10 +18,14 @@ export default function NewRidePost() {
   const [pricePerGal, setPricePerGal] = useState('');
   const [maxSeats, setMaxSeats] = useState('');
   const [notes, setNotes] = useState('');
+  const [tolls, setTolls] = useState('');
+  const [extras, setExtras] = useState('');
 
   const vehicle = vehicles?.find((v) => v.id === vehicleId);
   const mpgEffective = vehicle ? vehicle.mpg : Number(customMpg);
   const seats = Number(maxSeats);
+  const tollsNum = Number(tolls) || 0;
+  const extrasNum = Number(extras) || 0;
 
   // Preview cost split across the *max* seats so the creator sees the
   // best-case (fully-booked) per-person number up-front.
@@ -37,11 +41,12 @@ export default function NewRidePost() {
     try {
       return calculateRideCost({
         distanceMi: d, mpg: mpgEffective, pricePerGal: p, passengerCount: seats,
+        extrasTotal: tollsNum + extrasNum,
       });
     } catch {
       return null;
     }
-  }, [distance, mpgEffective, pricePerGal, seats]);
+  }, [distance, mpgEffective, pricePerGal, seats, tollsNum, extrasNum]);
 
   const canSubmit = !!(
     destLabel.trim() &&
@@ -67,6 +72,8 @@ export default function NewRidePost() {
         mpg: mpgEffective,
         price_per_gal: Number(pricePerGal),
         max_seats: seats,
+        tolls_amount: tollsNum,
+        extras_amount: extrasNum,
       });
       router.back();
     } catch (e: unknown) {
@@ -112,6 +119,8 @@ export default function NewRidePost() {
 
         <Card className="gap-4">
           <Input label="Gas price ($/gal)" value={pricePerGal} onChangeText={setPricePerGal} keyboardType="decimal-pad" placeholder="4.50" />
+          <Input label="Tolls (optional)" value={tolls} onChangeText={setTolls} keyboardType="decimal-pad" placeholder="0" />
+          <Input label="Extras (optional)" value={extras} onChangeText={setExtras} keyboardType="decimal-pad" placeholder="0" />
           <Input label="Available seats" value={maxSeats} onChangeText={setMaxSeats} keyboardType="number-pad" placeholder="3" />
           <Input label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Leaving early, need to be back by 6pm" multiline />
         </Card>

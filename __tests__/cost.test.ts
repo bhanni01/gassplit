@@ -80,4 +80,35 @@ describe('calculateRideCost', () => {
     expect(r.totalCost).toBe(0);
     expect(r.perPassenger).toBe(0);
   });
+
+  it('adds extrasTotal to the total before splitting', () => {
+    // gas = 100/25*4 = 16; total raw = 16 + 15 = 31; per = ceil(31/2) = 16
+    const r = calculateRideCost({
+      distanceMi: 100,
+      mpg: 25,
+      pricePerGal: 4,
+      passengerCount: 2,
+      extrasTotal: 15,
+    });
+    expect(r.totalCost).toBe(31);
+    expect(r.perPassenger).toBe(16);
+  });
+
+  it('omitting extrasTotal matches prior behavior', () => {
+    const baseline = calculateRideCost({
+      distanceMi: 340, mpg: 34, pricePerGal: 4.5, passengerCount: 2,
+    });
+    const withZero = calculateRideCost({
+      distanceMi: 340, mpg: 34, pricePerGal: 4.5, passengerCount: 2, extrasTotal: 0,
+    });
+    expect(withZero).toEqual(baseline);
+  });
+
+  it('rejects negative extrasTotal', () => {
+    expect(() =>
+      calculateRideCost({
+        distanceMi: 100, mpg: 30, pricePerGal: 4, passengerCount: 1, extrasTotal: -5,
+      }),
+    ).toThrow(/extrasTotal/);
+  });
 });

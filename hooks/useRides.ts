@@ -92,6 +92,8 @@ export type CreateRideInput = {
   passenger_ids: string[];
   per_passenger: number;
   scheduled_for: string;
+  tolls_amount: number;
+  extras_amount: number;
 };
 
 export type UpdateRideInput = Omit<CreateRideInput, 'origin_label' | 'origin_lat' | 'origin_lng'> & {
@@ -117,6 +119,8 @@ export function useCreateRide() {
         p_passenger_ids: input.passenger_ids,
         p_per_passenger: input.per_passenger,
         p_scheduled_for: input.scheduled_for,
+        p_tolls_amount: input.tolls_amount,
+        p_extras_amount: input.extras_amount,
       });
       if (error) throw error;
       return data as string;
@@ -142,6 +146,8 @@ export function useUpdateRide() {
         p_passenger_ids: input.passenger_ids,
         p_per_passenger: input.per_passenger,
         p_scheduled_for: input.scheduled_for,
+        p_tolls_amount: input.tolls_amount,
+        p_extras_amount: input.extras_amount,
       });
       if (error) throw error;
     },

@@ -98,6 +98,8 @@ export type CreateRidePostInput = {
   mpg: number;
   price_per_gal: number;
   max_seats: number;
+  tolls_amount: number;
+  extras_amount: number;
 };
 
 export function useCreateRidePost() {

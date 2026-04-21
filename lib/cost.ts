@@ -3,6 +3,7 @@ export type RideCostInput = {
   mpg: number;
   pricePerGal: number;
   passengerCount: number;
+  extrasTotal?: number;
 };
 
 export type RideCostResult = {
@@ -12,7 +13,7 @@ export type RideCostResult = {
 };
 
 export function calculateRideCost(input: RideCostInput): RideCostResult {
-  const { distanceMi, mpg, pricePerGal, passengerCount } = input;
+  const { distanceMi, mpg, pricePerGal, passengerCount, extrasTotal = 0 } = input;
 
   if (!Number.isFinite(distanceMi) || distanceMi <= 0) {
     throw new Error('distanceMi must be a positive number');
@@ -23,12 +24,15 @@ export function calculateRideCost(input: RideCostInput): RideCostResult {
   if (!Number.isFinite(pricePerGal) || pricePerGal < 0) {
     throw new Error('pricePerGal must be non-negative');
   }
+  if (!Number.isFinite(extrasTotal) || extrasTotal < 0) {
+    throw new Error('extrasTotal must be non-negative');
+  }
   if (!Number.isInteger(passengerCount) || passengerCount < 1) {
     throw new Error('passengerCount must be an integer >= 1');
   }
 
   const gallons = distanceMi / mpg;
-  const totalCostRaw = gallons * pricePerGal;
+  const totalCostRaw = gallons * pricePerGal + extrasTotal;
   const totalCost = Math.ceil(totalCostRaw);
   const perPassenger = Math.ceil(totalCostRaw / passengerCount);
 

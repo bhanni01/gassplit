@@ -24,6 +24,8 @@ export default function NewRide() {
               vehicle_id: r.vehicle_id,
               passenger_ids: r.passenger_ids,
               scheduled_for: r.scheduled_for.toISOString(),
+              tolls_amount: r.tolls_amount,
+              extras_amount: r.extras_amount,
             });
             router.back();
           } catch (e: unknown) {

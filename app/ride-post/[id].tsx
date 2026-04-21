@@ -26,10 +26,22 @@ function formatDateTime(iso: string): string {
   }
 }
 
-function tryCost(distance: number | null, mpg: number | null, price: number | null, passCount: number) {
+function tryCost(
+  distance: number | null,
+  mpg: number | null,
+  price: number | null,
+  passCount: number,
+  extrasTotal: number,
+) {
   if (!distance || !mpg || price === null || passCount < 1) return null;
   try {
-    return calculateRideCost({ distanceMi: distance, mpg, pricePerGal: price, passengerCount: passCount });
+    return calculateRideCost({
+      distanceMi: distance,
+      mpg,
+      pricePerGal: price,
+      passengerCount: passCount,
+      extrasTotal,
+    });
   } catch {
     return null;
   }
@@ -59,6 +71,8 @@ export default function RidePostDetail() {
   const maxSeats = post.max_seats ?? 0;
   const seatsLeft = Math.max(0, maxSeats - joinedCount);
 
+  const extrasTotal = Number(post.tolls_amount ?? 0) + Number(post.extras_amount ?? 0);
+
   // If I haven't joined and there's room, cost-if-I-join uses (joined + 1) passengers.
   // Otherwise, show the current split.
   const costForMe = tryCost(
@@ -66,9 +80,10 @@ export default function RidePostDetail() {
     post.mpg,
     post.price_per_gal,
     amJoined || amCreator ? Math.max(joinedCount, 1) : joinedCount + 1,
+    extrasTotal,
   );
-  const currentCostPerRider = tryCost(post.distance_mi, post.mpg, post.price_per_gal, Math.max(joinedCount, 1));
-  const fullCostPerRider = maxSeats > 0 ? tryCost(post.distance_mi, post.mpg, post.price_per_gal, maxSeats) : null;
+  const currentCostPerRider = tryCost(post.distance_mi, post.mpg, post.price_per_gal, Math.max(joinedCount, 1), extrasTotal);
+  const fullCostPerRider = maxSeats > 0 ? tryCost(post.distance_mi, post.mpg, post.price_per_gal, maxSeats, extrasTotal) : null;
 
   async function handleJoin() {
     try {
@@ -129,6 +144,18 @@ export default function RidePostDetail() {
             <Text variant="muted">Gas price</Text>
             <Text variant="body">{post.price_per_gal !== null ? `$${Number(post.price_per_gal).toFixed(2)}/gal` : '—'}</Text>
           </View>
+          {Number(post.tolls_amount ?? 0) > 0 ? (
+            <View className="flex-row justify-between">
+              <Text variant="muted">Tolls</Text>
+              <Text variant="body">${Math.ceil(Number(post.tolls_amount))}</Text>
+            </View>
+          ) : null}
+          {Number(post.extras_amount ?? 0) > 0 ? (
+            <View className="flex-row justify-between">
+              <Text variant="muted">Extras</Text>
+              <Text variant="body">${Math.ceil(Number(post.extras_amount))}</Text>
+            </View>
+          ) : null}
           <Divider />
           <View className="flex-row justify-between">
             <Text variant="muted">Seats</Text>

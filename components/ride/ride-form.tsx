@@ -13,6 +13,8 @@ export type RideFormInitial = {
   price_per_gal: string;
   passenger_ids: string[];
   scheduled_for: Date;
+  tolls: string;
+  extras: string;
 };
 
 export type RideFormResult = {
@@ -25,6 +27,8 @@ export type RideFormResult = {
   vehicle_id?: string;
   passenger_ids: string[];
   scheduled_for: Date;
+  tolls_amount: number;
+  extras_amount: number;
 };
 
 type Props = {
@@ -45,6 +49,8 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
   const [pricePerGal, setPricePerGal] = useState(initial?.price_per_gal ?? '');
   const [selected, setSelected] = useState<Set<string>>(new Set(initial?.passenger_ids ?? []));
   const [scheduledFor, setScheduledFor] = useState<Date>(initial?.scheduled_for ?? new Date());
+  const [tolls, setTolls] = useState(initial?.tolls ?? '');
+  const [extras, setExtras] = useState(initial?.extras ?? '');
 
   // Keep selection in sync if initial changes (e.g. after async fetch on edit)
   useEffect(() => {
@@ -53,6 +59,8 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
 
   const vehicle = vehicles?.find((v) => v.id === vehicleId);
   const mpgEffective = vehicle ? vehicle.mpg : Number(customMpg);
+  const tollsNum = Number(tolls) || 0;
+  const extrasNum = Number(extras) || 0;
 
   const preview = useMemo(() => {
     const d = Number(distance);
@@ -67,11 +75,12 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
     try {
       return calculateRideCost({
         distanceMi: d, mpg: mpgEffective, pricePerGal: p, passengerCount: passCount,
+        extrasTotal: tollsNum + extrasNum,
       });
     } catch {
       return null;
     }
-  }, [distance, mpgEffective, pricePerGal, selected.size]);
+  }, [distance, mpgEffective, pricePerGal, selected.size, tollsNum, extrasNum]);
 
   function toggle(id: string) {
     setSelected((s) => {
@@ -94,6 +103,8 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
       vehicle_id: vehicleId,
       passenger_ids: Array.from(selected),
       scheduled_for: scheduledFor,
+      tolls_amount: tollsNum,
+      extras_amount: extrasNum,
     });
   }
 
@@ -131,6 +142,8 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
 
       <Card className="gap-4">
         <Input label="Gas price ($/gal)" value={pricePerGal} onChangeText={setPricePerGal} keyboardType="decimal-pad" placeholder="4.50" />
+        <Input label="Tolls (optional)" value={tolls} onChangeText={setTolls} keyboardType="decimal-pad" placeholder="0" />
+        <Input label="Extras (optional)" value={extras} onChangeText={setExtras} keyboardType="decimal-pad" placeholder="0" />
       </Card>
 
       <View className="gap-3">

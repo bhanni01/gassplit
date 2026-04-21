@@ -26,6 +26,8 @@ export default function EditRide() {
     price_per_gal: String(ride.price_per_gal),
     passenger_ids: (participants ?? []).map((p) => p.passenger_id),
     scheduled_for: new Date(ride.scheduled_for),
+    tolls: Number(ride.tolls_amount) > 0 ? String(ride.tolls_amount) : '',
+    extras: Number(ride.extras_amount) > 0 ? String(ride.extras_amount) : '',
   };
 
   return (
@@ -47,6 +49,8 @@ export default function EditRide() {
               vehicle_id: r.vehicle_id,
               passenger_ids: r.passenger_ids,
               scheduled_for: r.scheduled_for.toISOString(),
+              tolls_amount: r.tolls_amount,
+              extras_amount: r.extras_amount,
             });
             router.back();
           } catch (e: unknown) {

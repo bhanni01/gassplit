@@ -79,6 +79,18 @@ export default function RideDetail() {
             <Text variant="muted">Gas price</Text>
             <Text variant="body">${Number(ride.price_per_gal).toFixed(2)}/gal</Text>
           </View>
+          {Number(ride.tolls_amount) > 0 ? (
+            <View className="flex-row justify-between">
+              <Text variant="muted">Tolls</Text>
+              <Text variant="body">${Math.ceil(Number(ride.tolls_amount))}</Text>
+            </View>
+          ) : null}
+          {Number(ride.extras_amount) > 0 ? (
+            <View className="flex-row justify-between">
+              <Text variant="muted">Extras</Text>
+              <Text variant="body">${Math.ceil(Number(ride.extras_amount))}</Text>
+            </View>
+          ) : null}
           <Divider />
           <View className="flex-row justify-between">
             <Text variant="label">Total</Text>

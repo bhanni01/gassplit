@@ -44,6 +44,8 @@ export type Ride = {
   ride_code: string;
   status: RideStatus;
   scheduled_for: string;
+  tolls_amount: number;
+  extras_amount: number;
   created_at: string;
 };
 
@@ -81,6 +83,8 @@ export type RidePost = {
   mpg: number | null;
   price_per_gal: number | null;
   max_seats: number | null;
+  tolls_amount: number;
+  extras_amount: number;
   created_at: string;
 };
 
