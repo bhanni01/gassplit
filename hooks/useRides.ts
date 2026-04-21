@@ -96,7 +96,7 @@ export type CreateRideInput = {
   extras_amount: number;
 };
 
-export type UpdateRideInput = Omit<CreateRideInput, 'origin_label' | 'origin_lat' | 'origin_lng'> & {
+export type UpdateRideInput = CreateRideInput & {
   id: string;
 };
 
@@ -138,6 +138,9 @@ export function useUpdateRide() {
         p_dest_label: input.dest_label,
         p_dest_lat: input.dest_lat ?? null,
         p_dest_lng: input.dest_lng ?? null,
+        p_origin_label: input.origin_label ?? null,
+        p_origin_lat: input.origin_lat ?? null,
+        p_origin_lng: input.origin_lng ?? null,
         p_distance_mi: input.distance_mi,
         p_mpg_snapshot: input.mpg_snapshot,
         p_price_per_gal: input.price_per_gal,

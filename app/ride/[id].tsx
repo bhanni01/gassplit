@@ -62,7 +62,9 @@ export default function RideDetail() {
       <View className="gap-6">
         <View className="gap-2">
           <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
-          <Text variant="display">{ride.dest_label}</Text>
+          <Text variant="display">
+            {ride.origin_label ? `${ride.origin_label} → ` : ''}{ride.dest_label}
+          </Text>
           <Text variant="muted">{formatDateTime(ride.scheduled_for)} · Code {ride.ride_code}</Text>
         </View>
 

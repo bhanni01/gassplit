@@ -73,7 +73,9 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
               {amCreator ? 'driver' : (p.creator.display_name ?? p.creator.friend_code)}
             </Text>
           </View>
-          <Text variant="title">{p.dest_label}</Text>
+          <Text variant="title">
+            {p.origin_label ? `${p.origin_label} → ` : ''}{p.dest_label}
+          </Text>
           <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
           <View className="flex-row items-center justify-between">
             <Text variant="muted">
@@ -174,7 +176,9 @@ export default function RidesScreen() {
                         <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
                         <Text variant="muted">{item.ride_code}</Text>
                       </View>
-                      <Text variant="title">{item.dest_label}</Text>
+                      <Text variant="title">
+                        {item.origin_label ? `${item.origin_label} → ` : ''}{item.dest_label}
+                      </Text>
                       <Text variant="muted">{formatDateTime(item.scheduled_for)}</Text>
                       <View className="flex-row items-center justify-between">
                         <Text variant="muted">

@@ -19,6 +19,7 @@ export default function EditRide() {
   }
 
   const initial: RideFormInitial = {
+    origin_label: ride.origin_label ?? '',
     dest_label: ride.dest_label,
     distance: String(ride.distance_mi),
     vehicle_id: ride.vehicle_id ?? undefined,
@@ -40,6 +41,7 @@ export default function EditRide() {
           try {
             await update.mutateAsync({
               id,
+              origin_label: r.origin_label || undefined,
               dest_label: r.dest_label,
               distance_mi: r.distance_mi,
               mpg_snapshot: r.mpg_snapshot,

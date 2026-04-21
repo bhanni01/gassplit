@@ -91,6 +91,7 @@ export function useMyInterests() {
 
 export type CreateRidePostInput = {
   kind: RidePostKind;
+  origin_label?: string;
   dest_label: string;
   scheduled_for: string;
   notes?: string;

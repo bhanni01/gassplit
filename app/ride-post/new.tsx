@@ -10,6 +10,7 @@ export default function NewRidePost() {
   const create = useCreateRidePost();
   const { data: vehicles } = useVehicles();
 
+  const [originLabel, setOriginLabel] = useState('');
   const [destLabel, setDestLabel] = useState('');
   const [scheduledFor, setScheduledFor] = useState<Date>(new Date());
   const [distance, setDistance] = useState('');
@@ -65,6 +66,7 @@ export default function NewRidePost() {
     try {
       await create.mutateAsync({
         kind: 'passengers_wanted',
+        origin_label: originLabel.trim() || undefined,
         dest_label: destLabel.trim(),
         scheduled_for: scheduledFor.toISOString(),
         notes: notes.trim() || undefined,
@@ -90,7 +92,8 @@ export default function NewRidePost() {
         </View>
 
         <Card className="gap-4">
-          <Input label="Destination" value={destLabel} onChangeText={setDestLabel} placeholder="Portland, OR" />
+          <Input label="From" value={originLabel} onChangeText={setOriginLabel} placeholder="Seattle, WA" />
+          <Input label="To" value={destLabel} onChangeText={setDestLabel} placeholder="Portland, OR" />
           <DateTimeField label="When" value={scheduledFor} onChange={setScheduledFor} />
           <Input label="Distance (mi)" value={distance} onChangeText={setDistance} keyboardType="decimal-pad" placeholder="340" />
         </Card>

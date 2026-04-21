@@ -6,6 +6,7 @@ import { useFriends } from '@/hooks/useFriends';
 import { calculateRideCost } from '@/lib/cost';
 
 export type RideFormInitial = {
+  origin_label: string;
   dest_label: string;
   distance: string;
   vehicle_id?: string;
@@ -18,6 +19,7 @@ export type RideFormInitial = {
 };
 
 export type RideFormResult = {
+  origin_label: string;
   dest_label: string;
   distance_mi: number;
   mpg_snapshot: number;
@@ -42,6 +44,7 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
   const { data: vehicles } = useVehicles();
   const { data: friends } = useFriends();
 
+  const [originLabel, setOriginLabel] = useState(initial?.origin_label ?? '');
   const [destLabel, setDestLabel] = useState(initial?.dest_label ?? '');
   const [distance, setDistance] = useState(initial?.distance ?? '');
   const [vehicleId, setVehicleId] = useState<string | undefined>(initial?.vehicle_id);
@@ -94,6 +97,7 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
   function handleSubmit() {
     if (!destLabel.trim() || !preview) return;
     onSubmit({
+      origin_label: originLabel.trim(),
       dest_label: destLabel.trim(),
       distance_mi: Number(distance),
       mpg_snapshot: mpgEffective,
@@ -113,7 +117,8 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
   return (
     <View className="gap-6">
       <Card className="gap-4">
-        <Input label="Destination" value={destLabel} onChangeText={setDestLabel} placeholder="Portland, OR" />
+        <Input label="From" value={originLabel} onChangeText={setOriginLabel} placeholder="Seattle, WA" />
+        <Input label="To" value={destLabel} onChangeText={setDestLabel} placeholder="Portland, OR" />
         <Input label="Distance (mi)" value={distance} onChangeText={setDistance} keyboardType="decimal-pad" placeholder="340" />
         <DateTimeField label="When" value={scheduledFor} onChange={setScheduledFor} />
       </Card>

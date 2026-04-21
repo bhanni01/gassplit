@@ -75,6 +75,7 @@ export type RidePost = {
   id: string;
   creator_id: string;
   kind: RidePostKind;
+  origin_label: string | null;
   dest_label: string;
   scheduled_for: string;
   notes: string | null;

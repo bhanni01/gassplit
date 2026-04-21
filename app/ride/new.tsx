@@ -15,6 +15,7 @@ export default function NewRide() {
         onSubmit={async (r) => {
           try {
             await createRide.mutateAsync({
+              origin_label: r.origin_label || undefined,
               dest_label: r.dest_label,
               distance_mi: r.distance_mi,
               mpg_snapshot: r.mpg_snapshot,

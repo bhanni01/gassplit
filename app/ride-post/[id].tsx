@@ -124,7 +124,9 @@ export default function RidePostDetail() {
       <View className="gap-6">
         <View className="gap-2">
           <Text variant="label">Open ride</Text>
-          <Text variant="display">{post.dest_label}</Text>
+          <Text variant="display">
+            {post.origin_label ? `${post.origin_label} → ` : ''}{post.dest_label}
+          </Text>
           <Text variant="muted">
             {formatDateTime(post.scheduled_for)} · driver{' '}
             {amCreator ? 'you' : (post.creator.display_name ?? post.creator.friend_code)}
