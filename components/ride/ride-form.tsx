@@ -170,11 +170,11 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
             </View>
             <View className="flex-row justify-between">
               <Text variant="muted">Total</Text>
-              <Text variant="body">${preview.totalCost.toFixed(2)}</Text>
+              <Text variant="body">${preview.totalCost}</Text>
             </View>
             <View className="flex-row justify-between">
               <Text variant="muted">Per passenger</Text>
-              <Text variant="title">${preview.perPassenger.toFixed(2)}</Text>
+              <Text variant="title">${preview.perPassenger}</Text>
             </View>
           </>
         ) : (

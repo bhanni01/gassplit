@@ -1,11 +1,12 @@
 import { FlatList, Pressable, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Screen, Text, Button, Card, Divider } from '@/components/ui';
-import { useRides } from '@/hooks/useRides';
+import { useRides, useMyParticipations } from '@/hooks/useRides';
 import { useSession } from '@/stores/session';
 
 export default function RidesScreen() {
   const { data: rides, isLoading } = useRides();
+  const { data: myShares } = useMyParticipations();
   const userId = useSession((s) => s.user?.id);
   const router = useRouter();
 
@@ -42,6 +43,9 @@ export default function RidesScreen() {
           contentContainerStyle={{ padding: 24, gap: 12 }}
           renderItem={({ item }) => {
             const amDriver = item.driver_id === userId;
+            const myShare = myShares?.[item.id];
+            const amount = amDriver ? Number(item.total_cost) : (myShare ?? 0);
+            const amountLabel = amDriver ? 'Total' : 'You owe';
             return (
               <Link href={{ pathname: '/ride/[id]', params: { id: item.id } }} asChild>
                 <Pressable>
@@ -64,7 +68,10 @@ export default function RidesScreen() {
                       <Text variant="muted">
                         {Number(item.distance_mi).toFixed(1)} mi · {Number(item.mpg_snapshot).toFixed(0)} mpg
                       </Text>
-                      <Text variant="body">${Number(item.total_cost).toFixed(2)}</Text>
+                      <View className="items-end">
+                        <Text variant="muted" className="text-xs">{amountLabel}</Text>
+                        <Text variant="body">${Math.ceil(amount)}</Text>
+                      </View>
                     </View>
                   </Card>
                 </Pressable>

@@ -14,9 +14,30 @@ export function useRides() {
       const { data, error } = await supabase
         .from('rides')
         .select('*, driver:driver_id(id, display_name, friend_code)')
-        .order('created_at', { ascending: false });
+        .order('scheduled_for', { ascending: false });
       if (error) throw error;
       return (data ?? []) as RideWithDriver[];
+    },
+  });
+}
+
+export function useMyParticipations() {
+  const user = useSession((s) => s.user);
+  return useQuery({
+    queryKey: ['my-participations', user?.id],
+    enabled: !!user?.id,
+    queryFn: async (): Promise<Record<string, number>> => {
+      if (!user?.id) return {};
+      const { data, error } = await supabase
+        .from('ride_participants')
+        .select('ride_id, share_amount')
+        .eq('passenger_id', user.id);
+      if (error) throw error;
+      const map: Record<string, number> = {};
+      for (const row of (data ?? []) as { ride_id: string; share_amount: number }[]) {
+        map[row.ride_id] = Number(row.share_amount);
+      }
+      return map;
     },
   });
 }

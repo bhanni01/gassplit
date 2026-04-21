@@ -29,12 +29,8 @@ export function calculateRideCost(input: RideCostInput): RideCostResult {
 
   const gallons = distanceMi / mpg;
   const totalCostRaw = gallons * pricePerGal;
-  const totalCost = round2(totalCostRaw);
-  const perPassenger = round2(totalCostRaw / passengerCount);
+  const totalCost = Math.ceil(totalCostRaw);
+  const perPassenger = Math.ceil(totalCostRaw / passengerCount);
 
   return { gallons, totalCost, perPassenger };
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }

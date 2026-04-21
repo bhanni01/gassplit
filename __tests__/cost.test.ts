@@ -1,7 +1,7 @@
 import { calculateRideCost } from '../lib/cost';
 
 describe('calculateRideCost', () => {
-  it('computes gallons, total and per-passenger share', () => {
+  it('computes gallons, total and per-passenger share (whole dollars, rounded up)', () => {
     const r = calculateRideCost({
       distanceMi: 340,
       mpg: 34,
@@ -9,19 +9,23 @@ describe('calculateRideCost', () => {
       passengerCount: 2,
     });
     expect(r.gallons).toBeCloseTo(10, 6);
+    // raw total = 45.00 → ceil → 45
     expect(r.totalCost).toBe(45);
-    expect(r.perPassenger).toBe(22.5);
+    // raw per = 22.50 → ceil → 23
+    expect(r.perPassenger).toBe(23);
   });
 
-  it('rounds per-passenger to cents', () => {
+  it('rounds per-passenger up to the next dollar', () => {
     const r = calculateRideCost({
       distanceMi: 100,
       mpg: 30,
       pricePerGal: 4.0,
       passengerCount: 3,
     });
-    expect(r.totalCost).toBeCloseTo(13.33, 2);
-    expect(r.perPassenger).toBeCloseTo(4.44, 2);
+    // raw total = 13.333... → ceil → 14
+    expect(r.totalCost).toBe(14);
+    // raw per = 4.444... → ceil → 5
+    expect(r.perPassenger).toBe(5);
   });
 
   it('handles single passenger', () => {
@@ -31,8 +35,21 @@ describe('calculateRideCost', () => {
       pricePerGal: 5.0,
       passengerCount: 1,
     });
+    // raw = 10.00 → ceil → 10
     expect(r.totalCost).toBe(10);
     expect(r.perPassenger).toBe(10);
+  });
+
+  it('already-whole amounts are not inflated', () => {
+    const r = calculateRideCost({
+      distanceMi: 30,
+      mpg: 30,
+      pricePerGal: 4.0,
+      passengerCount: 1,
+    });
+    // raw = 4.00 → ceil → 4 (not 5)
+    expect(r.totalCost).toBe(4);
+    expect(r.perPassenger).toBe(4);
   });
 
   it('rejects zero / negative distance', () => {

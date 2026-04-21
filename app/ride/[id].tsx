@@ -82,8 +82,18 @@ export default function RideDetail() {
           <Divider />
           <View className="flex-row justify-between">
             <Text variant="label">Total</Text>
-            <Text variant="title">${Number(ride.total_cost).toFixed(2)}</Text>
+            <Text variant="title">${Math.ceil(Number(ride.total_cost))}</Text>
           </View>
+          {!amDriver ? (() => {
+            const mine = participants?.find((p) => p.passenger_id === userId);
+            if (!mine) return null;
+            return (
+              <View className="flex-row justify-between">
+                <Text variant="label">You owe</Text>
+                <Text variant="title">${Math.ceil(Number(mine.share_amount))}</Text>
+              </View>
+            );
+          })() : null}
         </Card>
 
         <View className="gap-3">
@@ -94,7 +104,7 @@ export default function RideDetail() {
             participants.map((p) => (
               <Card key={p.passenger_id} className="flex-row items-center justify-between">
                 <Text variant="body">{p.passenger.display_name ?? p.passenger.friend_code}</Text>
-                <Text variant="body">${Number(p.share_amount).toFixed(2)}</Text>
+                <Text variant="body">${Math.ceil(Number(p.share_amount))}</Text>
               </Card>
             ))
           )}
