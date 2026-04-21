@@ -65,3 +65,23 @@ export type FriendRequest = {
   created_at: string;
   decided_at: string | null;
 };
+
+export type RidePostKind = 'driver_wanted' | 'passengers_wanted';
+export type RidePostStatus = 'open' | 'cancelled' | 'fulfilled';
+
+export type RidePost = {
+  id: string;
+  creator_id: string;
+  kind: RidePostKind;
+  dest_label: string;
+  scheduled_for: string;
+  notes: string | null;
+  status: RidePostStatus;
+  created_at: string;
+};
+
+export type RidePostInterest = {
+  post_id: string;
+  user_id: string;
+  created_at: string;
+};

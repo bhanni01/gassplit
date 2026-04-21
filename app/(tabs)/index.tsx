@@ -1,85 +1,125 @@
-import { FlatList, Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Screen, Text, Button, Card, Divider } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
+import { useRidePosts } from '@/hooks/useRidePosts';
 import { useSession } from '@/stores/session';
+
+const KIND_SHORT = {
+  driver_wanted: 'Needs driver',
+  passengers_wanted: 'Needs passengers',
+};
+
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
 
 export default function RidesScreen() {
   const { data: rides, isLoading } = useRides();
   const { data: myShares } = useMyParticipations();
+  const { data: posts } = useRidePosts();
   const userId = useSession((s) => s.user?.id);
   const router = useRouter();
 
   return (
     <Screen padded={false}>
-      <View className="px-6 pt-4 pb-3 flex-row items-center justify-between">
+      <View className="px-6 pt-4 pb-3">
         <Text variant="display">Rides</Text>
       </View>
 
-      <View className="px-6 flex-row gap-3 pb-4">
+      <View className="px-6 flex-row gap-2 pb-4">
         <View className="flex-1">
           <Button label="Create" onPress={() => router.push('/ride/new')} />
         </View>
         <View className="flex-1">
           <Button label="Join" variant="secondary" onPress={() => router.push('/ride/join')} />
         </View>
+        <View className="flex-1">
+          <Button label="Post open" variant="secondary" onPress={() => router.push('/ride-post/new')} />
+        </View>
       </View>
 
       <Divider />
 
-      {isLoading ? (
-        <View className="p-6">
-          <Text variant="muted">Loading…</Text>
-        </View>
-      ) : !rides || rides.length === 0 ? (
-        <View className="p-6 gap-3">
-          <Text variant="title">No rides yet</Text>
-          <Text variant="muted">Create your first ride or join one with a code.</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={rides}
-          keyExtractor={(r) => r.id}
-          contentContainerStyle={{ padding: 24, gap: 12 }}
-          renderItem={({ item }) => {
-            const amDriver = item.driver_id === userId;
-            const myShare = myShares?.[item.id];
-            const amount = amDriver ? Number(item.total_cost) : (myShare ?? 0);
-            const amountLabel = amDriver ? 'Total' : 'You owe';
-            return (
-              <Link href={{ pathname: '/ride/[id]', params: { id: item.id } }} asChild>
-                <Pressable>
-                  <Card className="gap-2">
-                    <View className="flex-row items-center justify-between">
-                      <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
-                      <Text variant="muted">{item.ride_code}</Text>
-                    </View>
-                    <Text variant="title">{item.dest_label}</Text>
-                    <Text variant="muted">
-                      {new Date(item.scheduled_for).toLocaleString(undefined, {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                      })}
-                    </Text>
-                    <View className="flex-row items-center justify-between">
-                      <Text variant="muted">
-                        {Number(item.distance_mi).toFixed(1)} mi · {Number(item.mpg_snapshot).toFixed(0)} mpg
-                      </Text>
-                      <View className="items-end">
-                        <Text variant="muted" className="text-xs">{amountLabel}</Text>
-                        <Text variant="body">${Math.ceil(amount)}</Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        {posts && posts.length > 0 ? (
+          <>
+            <View className="px-6 pt-4 pb-1">
+              <Text variant="label">Open rides</Text>
+            </View>
+            <View className="px-6 py-3 gap-2">
+              {posts.map((p) => (
+                <Link key={p.id} href={{ pathname: '/ride-post/[id]', params: { id: p.id } }} asChild>
+                  <Pressable>
+                    <Card className="gap-2">
+                      <View className="flex-row items-center justify-between">
+                        <Text variant="label">{KIND_SHORT[p.kind]}</Text>
+                        <Text variant="muted">
+                          {p.creator_id === userId ? 'you' : (p.creator.display_name ?? p.creator.friend_code)}
+                        </Text>
                       </View>
-                    </View>
-                  </Card>
-                </Pressable>
-              </Link>
-            );
-          }}
-        />
-      )}
+                      <Text variant="title">{p.dest_label}</Text>
+                      <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
+                      {p.notes ? <Text variant="muted">{p.notes}</Text> : null}
+                    </Card>
+                  </Pressable>
+                </Link>
+              ))}
+            </View>
+            <Divider />
+          </>
+        ) : null}
+
+        <View className="px-6 pt-4 pb-1">
+          <Text variant="label">Your rides</Text>
+        </View>
+
+        {isLoading ? (
+          <View className="px-6 py-4"><Text variant="muted">Loading…</Text></View>
+        ) : !rides || rides.length === 0 ? (
+          <View className="px-6 py-4 gap-2">
+            <Text variant="muted">No rides yet. Create one or join with a code.</Text>
+          </View>
+        ) : (
+          <View className="px-6 py-3 gap-2">
+            {rides.map((item) => {
+              const amDriver = item.driver_id === userId;
+              const myShare = myShares?.[item.id];
+              const amount = amDriver ? Number(item.total_cost) : (myShare ?? 0);
+              const amountLabel = amDriver ? 'Total' : 'You owe';
+              return (
+                <Link key={item.id} href={{ pathname: '/ride/[id]', params: { id: item.id } }} asChild>
+                  <Pressable>
+                    <Card className="gap-2">
+                      <View className="flex-row items-center justify-between">
+                        <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
+                        <Text variant="muted">{item.ride_code}</Text>
+                      </View>
+                      <Text variant="title">{item.dest_label}</Text>
+                      <Text variant="muted">{formatDateTime(item.scheduled_for)}</Text>
+                      <View className="flex-row items-center justify-between">
+                        <Text variant="muted">
+                          {Number(item.distance_mi).toFixed(1)} mi · {Number(item.mpg_snapshot).toFixed(0)} mpg
+                        </Text>
+                        <View className="items-end">
+                          <Text variant="muted" className="text-xs">{amountLabel}</Text>
+                          <Text variant="body">${Math.ceil(amount)}</Text>
+                        </View>
+                      </View>
+                    </Card>
+                  </Pressable>
+                </Link>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
     </Screen>
   );
 }
