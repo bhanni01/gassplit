@@ -1,0 +1,55 @@
+// Hand-written DB types; replace with `supabase gen types typescript` output once the project is live.
+
+export type Profile = {
+  id: string;
+  display_name: string | null;
+  friend_code: string;
+  expo_push_token: string | null;
+  created_at: string;
+};
+
+export type Vehicle = {
+  id: string;
+  owner_id: string;
+  nickname: string | null;
+  year: number | null;
+  make: string | null;
+  model: string | null;
+  mpg: number;
+  created_at: string;
+};
+
+export type Friendship = {
+  user_id: string;
+  friend_id: string;
+  created_at: string;
+};
+
+export type RideStatus = 'draft' | 'active' | 'completed';
+
+export type Ride = {
+  id: string;
+  driver_id: string;
+  vehicle_id: string | null;
+  origin_label: string | null;
+  origin_lat: number | null;
+  origin_lng: number | null;
+  dest_label: string;
+  dest_lat: number | null;
+  dest_lng: number | null;
+  distance_mi: number;
+  mpg_snapshot: number;
+  price_per_gal: number;
+  total_cost: number;
+  ride_code: string;
+  status: RideStatus;
+  created_at: string;
+};
+
+export type RideParticipant = {
+  ride_id: string;
+  passenger_id: string;
+  share_amount: number;
+  notified_at: string | null;
+  created_at: string;
+};
