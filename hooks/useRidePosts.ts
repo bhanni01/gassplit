@@ -13,13 +13,12 @@ export function useRidePosts() {
   return useQuery({
     queryKey: ['ride-posts', user?.id],
     enabled: !!user?.id,
+    refetchInterval: 5000,
     queryFn: async (): Promise<RidePostWithCreator[]> => {
-      const nowIso = new Date().toISOString();
       const { data, error } = await supabase
         .from('ride_posts')
         .select('*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(user_id)')
         .eq('status', 'open')
-        .gte('scheduled_for', nowIso)
         .order('scheduled_for', { ascending: true });
       if (error) throw error;
       return ((data ?? []) as unknown as (RidePost & {
@@ -37,6 +36,7 @@ export function useRidePost(id: string | undefined) {
   return useQuery({
     queryKey: ['ride-post', id],
     enabled: !!id,
+    refetchInterval: 5000,
     queryFn: async (): Promise<RidePostWithCreator | null> => {
       if (!id) return null;
       const { data, error } = await supabase
@@ -54,6 +54,7 @@ export function useRidePostInterests(postId: string | undefined) {
   return useQuery({
     queryKey: ['ride-post-interests', postId],
     enabled: !!postId,
+    refetchInterval: 5000,
     queryFn: async () => {
       if (!postId) return [];
       const { data, error } = await supabase
