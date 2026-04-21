@@ -1,22 +1,41 @@
 import { useState } from 'react';
-import { FlatList, Share, View, Alert } from 'react-native';
+import { Alert, ScrollView, Share, View } from 'react-native';
 import { Screen, Text, Input, Button, Card, Divider } from '@/components/ui';
-import { useFriends, useAddFriendByCode } from '@/hooks/useFriends';
+import {
+  useFriends,
+  useFriendRequests,
+  useSendFriendRequest,
+  useAcceptFriendRequest,
+  useRejectFriendRequest,
+} from '@/hooks/useFriends';
 import { useProfile } from '@/hooks/useProfile';
+import { useSession } from '@/stores/session';
 
 export default function FriendsScreen() {
-  const { data: friends, isLoading } = useFriends();
+  const userId = useSession((s) => s.user?.id);
   const { data: profile } = useProfile();
-  const addFriend = useAddFriendByCode();
+  const { data: friends } = useFriends();
+  const { data: requests } = useFriendRequests();
+  const send = useSendFriendRequest();
+  const accept = useAcceptFriendRequest();
+  const reject = useRejectFriendRequest();
   const [code, setCode] = useState('');
 
-  async function handleAdd() {
+  const incoming = (requests ?? []).filter((r) => r.to_user_id === userId);
+  const outgoing = (requests ?? []).filter((r) => r.from_user_id === userId);
+
+  async function handleSend() {
     try {
-      await addFriend.mutateAsync(code);
+      const result = await send.mutateAsync(code);
       setCode('');
+      if (result === null) {
+        Alert.alert('Friend added', 'They had already requested you — now you are friends.');
+      } else {
+        Alert.alert('Request sent', 'They will see it next time they open GasSplit.');
+      }
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Failed to add friend';
-      Alert.alert('Could not add friend', msg);
+      const msg = e instanceof Error ? e.message : 'Failed to send request';
+      Alert.alert('Could not send request', msg);
     }
   }
 
@@ -33,49 +52,94 @@ export default function FriendsScreen() {
         <Text variant="display">Friends</Text>
       </View>
 
-      <View className="px-6 pb-4 gap-3">
-        <Card className="gap-3">
-          <Text variant="label">Your code</Text>
-          <Text variant="title">{profile?.friend_code ?? '—'}</Text>
-          <Button label="Share my code" variant="secondary" onPress={handleShare} />
-        </Card>
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        <View className="px-6 pb-4 gap-3">
+          <Card className="gap-3">
+            <Text variant="label">Your code</Text>
+            <Text variant="title">{profile?.friend_code ?? '—'}</Text>
+            <Button label="Share my code" variant="secondary" onPress={handleShare} />
+          </Card>
 
-        <Card className="gap-3">
-          <Text variant="label">Add friend by code</Text>
-          <Input
-            value={code}
-            onChangeText={(t) => setCode(t.toUpperCase())}
-            autoCapitalize="characters"
-            maxLength={6}
-            placeholder="ABC123"
-          />
-          <Button label="Add" onPress={handleAdd} loading={addFriend.isPending} />
-        </Card>
-      </View>
+          <Card className="gap-3">
+            <Text variant="label">Send friend request</Text>
+            <Input
+              value={code}
+              onChangeText={(t) => setCode(t.toUpperCase())}
+              autoCapitalize="characters"
+              maxLength={6}
+              placeholder="ABC123"
+            />
+            <Button label="Send request" onPress={handleSend} loading={send.isPending} />
+          </Card>
+        </View>
 
-      <Divider />
+        {incoming.length > 0 ? (
+          <>
+            <Divider />
+            <View className="px-6 pt-4">
+              <Text variant="label">Incoming requests</Text>
+            </View>
+            <View className="px-6 py-3 gap-2">
+              {incoming.map((req) => (
+                <Card key={req.id} className="gap-3">
+                  <View>
+                    <Text variant="body">{req.from.display_name ?? 'Friend'}</Text>
+                    <Text variant="muted">{req.from.friend_code}</Text>
+                  </View>
+                  <View className="flex-row gap-2">
+                    <View className="flex-1">
+                      <Button label="Accept" onPress={() => accept.mutate(req.id)} />
+                    </View>
+                    <View className="flex-1">
+                      <Button label="Reject" variant="secondary" onPress={() => reject.mutate(req.id)} />
+                    </View>
+                  </View>
+                </Card>
+              ))}
+            </View>
+          </>
+        ) : null}
 
-      <View className="px-6 pt-4">
-        <Text variant="label">Your friends</Text>
-      </View>
+        {outgoing.length > 0 ? (
+          <>
+            <Divider />
+            <View className="px-6 pt-4">
+              <Text variant="label">Pending (sent)</Text>
+            </View>
+            <View className="px-6 py-3 gap-2">
+              {outgoing.map((req) => (
+                <Card key={req.id} className="flex-row items-center justify-between">
+                  <View>
+                    <Text variant="body">{req.to.display_name ?? 'Friend'}</Text>
+                    <Text variant="muted">{req.to.friend_code}</Text>
+                  </View>
+                  <Text variant="muted">pending</Text>
+                </Card>
+              ))}
+            </View>
+          </>
+        ) : null}
 
-      {isLoading ? (
-        <View className="p-6"><Text variant="muted">Loading…</Text></View>
-      ) : !friends || friends.length === 0 ? (
-        <View className="p-6"><Text variant="muted">No friends added yet.</Text></View>
-      ) : (
-        <FlatList
-          data={friends}
-          keyExtractor={(f) => f.id}
-          contentContainerStyle={{ padding: 24, gap: 8 }}
-          renderItem={({ item }) => (
-            <Card className="flex-row items-center justify-between">
-              <Text variant="body">{item.display_name ?? 'Friend'}</Text>
-              <Text variant="muted">{item.friend_code}</Text>
-            </Card>
-          )}
-        />
-      )}
+        <Divider />
+        <View className="px-6 pt-4">
+          <Text variant="label">Your friends</Text>
+        </View>
+
+        {!friends || friends.length === 0 ? (
+          <View className="px-6 py-4"><Text variant="muted">No friends yet.</Text></View>
+        ) : (
+          <View className="px-6 py-3 gap-2">
+            {friends.map((f) => (
+              <Card key={f.id} className="flex-row items-center justify-between">
+                <View>
+                  <Text variant="body">{f.display_name ?? 'Friend'}</Text>
+                  <Text variant="muted">{f.friend_code}</Text>
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
+      </ScrollView>
     </Screen>
   );
 }

@@ -53,3 +53,14 @@ export type RideParticipant = {
   notified_at: string | null;
   created_at: string;
 };
+
+export type FriendRequestStatus = 'pending' | 'accepted' | 'rejected';
+
+export type FriendRequest = {
+  id: string;
+  from_user_id: string;
+  to_user_id: string;
+  status: FriendRequestStatus;
+  created_at: string;
+  decided_at: string | null;
+};

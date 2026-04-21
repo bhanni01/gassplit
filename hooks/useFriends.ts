@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/stores/session';
-import type { Profile } from '@/types/db';
+import type { Profile, FriendRequest } from '@/types/db';
 
 export function useFriends() {
   const user = useSession((s) => s.user);
@@ -9,9 +9,11 @@ export function useFriends() {
     queryKey: ['friends', user?.id],
     enabled: !!user?.id,
     queryFn: async (): Promise<Profile[]> => {
+      if (!user?.id) return [];
       const { data, error } = await supabase
         .from('friendships')
         .select('friend:friend_id(*)')
+        .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
       return ((data ?? []) as unknown as { friend: Profile }[]).map((r) => r.friend);
@@ -19,32 +21,66 @@ export function useFriends() {
   });
 }
 
-export function useAddFriendByCode() {
+export type FriendRequestWithProfiles = FriendRequest & {
+  from: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+  to: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+};
+
+export function useFriendRequests() {
   const user = useSession((s) => s.user);
+  return useQuery({
+    queryKey: ['friend-requests', user?.id],
+    enabled: !!user?.id,
+    queryFn: async (): Promise<FriendRequestWithProfiles[]> => {
+      const { data, error } = await supabase
+        .from('friend_requests')
+        .select('*, from:from_user_id(id, display_name, friend_code), to:to_user_id(id, display_name, friend_code)')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as unknown as FriendRequestWithProfiles[];
+    },
+  });
+}
+
+export function useSendFriendRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (friendCode: string): Promise<Profile> => {
-      if (!user?.id) throw new Error('not authenticated');
+    mutationFn: async (friendCode: string): Promise<string | null> => {
       const code = friendCode.trim().toUpperCase();
       if (code.length !== 6) throw new Error('Friend codes are 6 characters');
-
-      const { data: friend, error: lookupErr } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('friend_code', code)
-        .maybeSingle();
-      if (lookupErr) throw lookupErr;
-      if (!friend) throw new Error('No user with that code');
-      if (friend.id === user.id) throw new Error("That's your own code");
-
-      const { error: insertErr } = await supabase.from('friendships').insert([
-        { user_id: user.id, friend_id: friend.id },
-        { user_id: friend.id, friend_id: user.id },
-      ]);
-      if (insertErr && !insertErr.message.includes('duplicate')) throw insertErr;
-
-      return friend as Profile;
+      const { data, error } = await supabase.rpc('send_friend_request', { p_code: code });
+      if (error) throw error;
+      return data as string | null;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['friends'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['friends'] });
+      qc.invalidateQueries({ queryKey: ['friend-requests'] });
+    },
+  });
+}
+
+export function useAcceptFriendRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { error } = await supabase.rpc('accept_friend_request', { p_request_id: requestId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['friends'] });
+      qc.invalidateQueries({ queryKey: ['friend-requests'] });
+    },
+  });
+}
+
+export function useRejectFriendRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { error } = await supabase.rpc('reject_friend_request', { p_request_id: requestId });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['friend-requests'] }),
   });
 }
