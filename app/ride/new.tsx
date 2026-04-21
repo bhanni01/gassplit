@@ -74,6 +74,7 @@ export default function NewRide() {
       });
       router.back();
     } catch (e: unknown) {
+      console.warn('[createRide] failed:', e);
       const msg = e instanceof Error ? e.message : 'Failed to create ride';
       Alert.alert('Could not create ride', msg);
     }

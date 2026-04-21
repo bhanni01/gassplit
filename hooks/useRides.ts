@@ -73,35 +73,26 @@ export type CreateRideInput = {
 };
 
 export function useCreateRide() {
-  const user = useSession((s) => s.user);
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: CreateRideInput) => {
-      if (!user?.id) throw new Error('not authenticated');
-      const {
-        passenger_ids,
-        per_passenger,
-        ...rideFields
-      } = input;
-
-      const { data: ride, error } = await supabase
-        .from('rides')
-        .insert({ ...rideFields, driver_id: user.id, status: 'active' })
-        .select()
-        .single();
+    mutationFn: async (input: CreateRideInput): Promise<string> => {
+      const { data, error } = await supabase.rpc('create_ride', {
+        p_dest_label: input.dest_label,
+        p_dest_lat: input.dest_lat ?? null,
+        p_dest_lng: input.dest_lng ?? null,
+        p_origin_label: input.origin_label ?? null,
+        p_origin_lat: input.origin_lat ?? null,
+        p_origin_lng: input.origin_lng ?? null,
+        p_distance_mi: input.distance_mi,
+        p_mpg_snapshot: input.mpg_snapshot,
+        p_price_per_gal: input.price_per_gal,
+        p_total_cost: input.total_cost,
+        p_vehicle_id: input.vehicle_id ?? null,
+        p_passenger_ids: input.passenger_ids,
+        p_per_passenger: input.per_passenger,
+      });
       if (error) throw error;
-
-      if (passenger_ids.length > 0) {
-        const rows = passenger_ids.map((pid) => ({
-          ride_id: ride.id,
-          passenger_id: pid,
-          share_amount: per_passenger,
-        }));
-        const { error: pErr } = await supabase.from('ride_participants').insert(rows);
-        if (pErr) throw pErr;
-      }
-
-      return ride as Ride;
+      return data as string;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rides'] }),
   });
