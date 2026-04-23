@@ -124,47 +124,79 @@ export default function FriendsScreen() {
           </>
         ) : null}
 
-        <Divider />
-        <View className="px-6 pt-4">
-          <Text variant="label">Your friends</Text>
-        </View>
+        {(() => {
+          const list = friends ?? [];
+          const drivers = list.filter((f) => driverFriends?.has(f.id));
+          const passengers = list.filter((f) => !driverFriends?.has(f.id));
 
-        {!friends || friends.length === 0 ? (
-          <View className="px-6 py-4"><Text variant="muted">No friends yet.</Text></View>
-        ) : (
-          <View className="px-6 py-3 gap-2">
-            {friends.map((f) => {
-              const canDrive = driverFriends?.has(f.id) ?? false;
-              const row = (
-                <Card className="flex-row items-center justify-between">
-                  <View>
-                    <Text variant="body">{f.display_name ?? 'Friend'}</Text>
-                    <Text variant="muted">{f.friend_code}</Text>
+          if (list.length === 0) {
+            return (
+              <>
+                <Divider />
+                <View className="px-6 pt-4">
+                  <Text variant="label">Your friends</Text>
+                </View>
+                <View className="px-6 py-4">
+                  <Text variant="muted">No friends yet.</Text>
+                </View>
+              </>
+            );
+          }
+
+          return (
+            <>
+              {drivers.length > 0 ? (
+                <>
+                  <Divider />
+                  <View className="px-6 pt-4">
+                    <Text variant="label">Drivers ({drivers.length})</Text>
                   </View>
-                  {canDrive ? (
-                    <View className="items-end">
-                      <Text variant="label">Driver</Text>
-                      <Text variant="muted" className="text-xs">Tap to ask</Text>
-                    </View>
-                  ) : null}
-                </Card>
-              );
-              if (canDrive) {
-                return (
-                  <Pressable
-                    key={f.id}
-                    onPress={() =>
-                      router.push({ pathname: '/ride-post/ask-friend/[id]', params: { id: f.id } })
-                    }
-                  >
-                    {row}
-                  </Pressable>
-                );
-              }
-              return <View key={f.id}>{row}</View>;
-            })}
-          </View>
-        )}
+                  <View className="px-6 py-3 gap-2">
+                    {drivers.map((f) => (
+                      <Pressable
+                        key={f.id}
+                        onPress={() =>
+                          router.push({ pathname: '/ride-post/ask-friend/[id]', params: { id: f.id } })
+                        }
+                      >
+                        <Card className="flex-row items-center justify-between">
+                          <View>
+                            <Text variant="body">{f.display_name ?? 'Friend'}</Text>
+                            <Text variant="muted">{f.friend_code}</Text>
+                          </View>
+                          <View className="items-end">
+                            <Text variant="label">Driver</Text>
+                            <Text variant="muted" className="text-xs">Tap to ask</Text>
+                          </View>
+                        </Card>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+
+              {passengers.length > 0 ? (
+                <>
+                  <Divider />
+                  <View className="px-6 pt-4">
+                    <Text variant="label">Passengers ({passengers.length})</Text>
+                  </View>
+                  <View className="px-6 py-3 gap-2">
+                    {passengers.map((f) => (
+                      <Card key={f.id} className="flex-row items-center justify-between">
+                        <View>
+                          <Text variant="body">{f.display_name ?? 'Friend'}</Text>
+                          <Text variant="muted">{f.friend_code}</Text>
+                        </View>
+                        <Text variant="label">Passenger</Text>
+                      </Card>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+            </>
+          );
+        })()}
       </ScrollView>
     </Screen>
   );

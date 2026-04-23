@@ -11,6 +11,7 @@ import {
   type RidePostWithCreator,
   type MyInvitation,
 } from '@/hooks/useRidePosts';
+import { useVehicles } from '@/hooks/useVehicles';
 import { useSession } from '@/stores/session';
 import { calculateRideCost } from '@/lib/cost';
 
@@ -121,6 +122,7 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
 
 function InvitationCard({ invitation }: { invitation: MyInvitation }) {
   const router = useRouter();
+  const { data: myVehicles } = useVehicles();
   const p = invitation.post;
   const isDriveRequest = invitation.role === 'driver';
   const extrasTotal = Number(p.tolls_amount ?? 0) + Number(p.extras_amount ?? 0);
@@ -139,6 +141,34 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
           return null;
         }
       })()
+    : null;
+
+  // For drive requests: estimate what the driver would collect using their
+  // first saved vehicle's MPG. `passCount` is the number of passengers at
+  // the moment of viewing (accepting as driver doesn't add passengers).
+  const estVehicle = isDriveRequest ? myVehicles?.[0] : undefined;
+  const estCollection = isDriveRequest
+    && estVehicle
+    && p.distance_mi
+    && p.price_per_gal !== null
+    && passCount > 0
+    ? (() => {
+        try {
+          const r = calculateRideCost({
+            distanceMi: p.distance_mi,
+            mpg: estVehicle.mpg,
+            pricePerGal: p.price_per_gal,
+            passengerCount: passCount,
+            extrasTotal,
+          });
+          return r.perPassenger * passCount;
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+  const estVehicleLabel = estVehicle
+    ? (estVehicle.nickname ?? (`${estVehicle.year ?? ''} ${estVehicle.make ?? ''} ${estVehicle.model ?? ''}`.trim() || 'your car'))
     : null;
 
   const accept = useAcceptInvitation();
@@ -179,7 +209,27 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
       </Text>
       <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
       {isDriveRequest ? (
-        <Text variant="muted">They're asking you to drive. You'll pick your vehicle when you accept.</Text>
+        <>
+          <Text variant="muted">
+            {passCount > 0 ? `${passCount} going` : 'No passengers yet'}
+            {p.distance_mi ? ` · ${Number(p.distance_mi).toFixed(1)} mi` : ''}
+          </Text>
+          {estCollection !== null ? (
+            <View className="flex-row items-center justify-between">
+              <View>
+                <Text variant="label">You'd collect</Text>
+                <Text variant="muted" className="text-xs">
+                  with {estVehicleLabel} · {Number(estVehicle!.mpg).toFixed(0)} mpg
+                </Text>
+              </View>
+              <Text variant="title">~${estCollection}</Text>
+            </View>
+          ) : !estVehicle ? (
+            <Text variant="muted">Collection depends on your car — add one to get an estimate.</Text>
+          ) : (
+            <Text variant="muted">Collection depends on distance + gas price — not set yet.</Text>
+          )}
+        </>
       ) : costEach !== null ? (
         <View className="flex-row items-center justify-between">
           <Text variant="muted">Your share if you accept</Text>
@@ -193,7 +243,7 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
           <Button
             label={
               isDriveRequest
-                ? 'Accept & drive'
+                ? (estCollection !== null ? `Accept · ~$${estCollection}` : 'Accept & drive')
                 : costEach !== null ? `Accept · $${costEach}` : 'Accept'
             }
             onPress={handleAccept}
