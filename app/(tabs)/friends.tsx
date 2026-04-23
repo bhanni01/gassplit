@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, ScrollView, Share, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Screen, Text, Input, Button, Card, Divider } from '@/components/ui';
 import {
   useFriends,
@@ -8,6 +9,7 @@ import {
   useAcceptFriendRequest,
   useRejectFriendRequest,
 } from '@/hooks/useFriends';
+import { useFriendsWithVehicles } from '@/hooks/useRidePosts';
 import { useProfile } from '@/hooks/useProfile';
 import { useSession } from '@/stores/session';
 
@@ -16,9 +18,11 @@ export default function FriendsScreen() {
   const { data: profile } = useProfile();
   const { data: friends } = useFriends();
   const { data: requests } = useFriendRequests();
+  const { data: driverFriends } = useFriendsWithVehicles();
   const send = useSendFriendRequest();
   const accept = useAcceptFriendRequest();
   const reject = useRejectFriendRequest();
+  const router = useRouter();
   const [code, setCode] = useState('');
 
   const incoming = (requests ?? []).filter((r) => r.to_user_id === userId);
@@ -129,14 +133,36 @@ export default function FriendsScreen() {
           <View className="px-6 py-4"><Text variant="muted">No friends yet.</Text></View>
         ) : (
           <View className="px-6 py-3 gap-2">
-            {friends.map((f) => (
-              <Card key={f.id} className="flex-row items-center justify-between">
-                <View>
-                  <Text variant="body">{f.display_name ?? 'Friend'}</Text>
-                  <Text variant="muted">{f.friend_code}</Text>
-                </View>
-              </Card>
-            ))}
+            {friends.map((f) => {
+              const canDrive = driverFriends?.has(f.id) ?? false;
+              const row = (
+                <Card className="flex-row items-center justify-between">
+                  <View>
+                    <Text variant="body">{f.display_name ?? 'Friend'}</Text>
+                    <Text variant="muted">{f.friend_code}</Text>
+                  </View>
+                  {canDrive ? (
+                    <View className="items-end">
+                      <Text variant="label">Driver</Text>
+                      <Text variant="muted" className="text-xs">Tap to ask</Text>
+                    </View>
+                  ) : null}
+                </Card>
+              );
+              if (canDrive) {
+                return (
+                  <Pressable
+                    key={f.id}
+                    onPress={() =>
+                      router.push({ pathname: '/ride-post/ask-friend/[id]', params: { id: f.id } })
+                    }
+                  >
+                    {row}
+                  </Pressable>
+                );
+              }
+              return <View key={f.id}>{row}</View>;
+            })}
           </View>
         )}
       </ScrollView>
