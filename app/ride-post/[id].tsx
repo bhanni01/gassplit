@@ -12,7 +12,7 @@ import {
   useDeclineInvitation,
 } from '@/hooks/useRidePosts';
 import { useSession } from '@/stores/session';
-import { calculateRideCost, ESTIMATED_MPG } from '@/lib/cost';
+import { calculateRideCost } from '@/lib/cost';
 
 function formatDateTime(iso: string): string {
   try {
@@ -84,9 +84,10 @@ export default function RidePostDetail() {
 
   const extrasTotal = Number(post.tolls_amount ?? 0) + Number(post.extras_amount ?? 0);
 
-  // For driver_wanted posts with no real MPG yet, use ESTIMATED_MPG for the quote
-  const mpgForCost = post.mpg ?? (isDriverMode ? null : ESTIMATED_MPG);
-  const costIsEstimate = !isDriverMode && !post.mpg;
+  // Cost is only shown once MPG is known. On driver_wanted posts this means
+  // a driver has volunteered (their MPG is persisted on the post).
+  const mpgForCost = post.mpg;
+  const mpgKnown = mpgForCost !== null && mpgForCost !== undefined;
 
   const costForMe = tryCost(
     post.distance_mi,
@@ -109,7 +110,10 @@ export default function RidePostDetail() {
     Alert.alert('Join as…', 'Are you joining as a passenger or offering to drive?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Passenger', onPress: () => join.mutate({ postId: post!.id, role: 'passenger' }) },
-      { text: "I'll drive", onPress: () => join.mutate({ postId: post!.id, role: 'driver' }) },
+      {
+        text: "I'll drive",
+        onPress: () => router.push({ pathname: '/ride-post/volunteer/[id]', params: { id: post!.id } }),
+      },
     ]);
   }
 
@@ -161,7 +165,8 @@ export default function RidePostDetail() {
     ? `driver ${amCreator ? 'you' : (post.creator.display_name ?? post.creator.friend_code)}`
     : `posted by ${amCreator ? 'you' : (post.creator.display_name ?? post.creator.friend_code)}`;
 
-  const showCostCard = post.distance_mi && post.price_per_gal !== null;
+  const showCostCard = (post.distance_mi !== null && post.distance_mi !== undefined)
+    || post.price_per_gal !== null;
 
   return (
     <Screen scroll header={<Header variant="back" />}>
@@ -183,7 +188,7 @@ export default function RidePostDetail() {
             <View className="flex-row justify-between">
               <Text variant="muted">MPG</Text>
               <Text variant="body">
-                {post.mpg ? Number(post.mpg).toFixed(0) : `~${ESTIMATED_MPG} (est)`}
+                {mpgKnown ? Number(mpgForCost).toFixed(0) : 'TBD (waiting for driver)'}
               </Text>
             </View>
             <View className="flex-row justify-between">
@@ -216,8 +221,8 @@ export default function RidePostDetail() {
             )}
             {currentCostPerRider ? (
               <View className="flex-row justify-between">
-                <Text variant="muted">{costIsEstimate ? 'Estimated each' : 'Current cost each'}</Text>
-                <Text variant="body">{costIsEstimate ? '~' : ''}${currentCostPerRider.perPassenger}</Text>
+                <Text variant="muted">Current cost each</Text>
+                <Text variant="body">${currentCostPerRider.perPassenger}</Text>
               </View>
             ) : null}
             {fullCostPerRider ? (
@@ -226,12 +231,15 @@ export default function RidePostDetail() {
                 <Text variant="body">${fullCostPerRider.perPassenger}</Text>
               </View>
             ) : null}
+            {!mpgKnown && !isDriverMode ? (
+              <Text variant="muted">Cost is locked in once a driver volunteers.</Text>
+            ) : null}
             {!amCreator && !amJoined && !amInvited && costForMe ? (
               <>
                 <Divider />
                 <View className="flex-row justify-between">
                   <Text variant="label">Your cost if you join</Text>
-                  <Text variant="title">{costIsEstimate ? '~' : ''}${costForMe.perPassenger}</Text>
+                  <Text variant="title">${costForMe.perPassenger}</Text>
                 </View>
               </>
             ) : null}
@@ -240,7 +248,7 @@ export default function RidePostDetail() {
                 <Divider />
                 <View className="flex-row justify-between">
                   <Text variant="label">Your share if you accept</Text>
-                  <Text variant="title">{costIsEstimate ? '~' : ''}${costForMe.perPassenger}</Text>
+                  <Text variant="title">${costForMe.perPassenger}</Text>
                 </View>
               </>
             ) : null}
@@ -249,7 +257,7 @@ export default function RidePostDetail() {
                 <Divider />
                 <View className="flex-row justify-between">
                   <Text variant="label">You owe</Text>
-                  <Text variant="title">{costIsEstimate ? '~' : ''}${costForMe.perPassenger}</Text>
+                  <Text variant="title">${costForMe.perPassenger}</Text>
                 </View>
               </>
             ) : null}
@@ -324,7 +332,7 @@ export default function RidePostDetail() {
         ) : amInvited ? (
           <View className="gap-2">
             <Button
-              label={costForMe ? `Accept invite · ${costIsEstimate ? '~' : ''}$${costForMe.perPassenger}` : 'Accept invite'}
+              label={costForMe ? `Accept invite · $${costForMe.perPassenger}` : 'Accept invite'}
               onPress={handleAccept}
               loading={accept.isPending}
             />

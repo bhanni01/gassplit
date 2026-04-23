@@ -228,6 +228,32 @@ export function useJoinRidePost() {
   });
 }
 
+export type VolunteerAsDriverInput = {
+  postId: string;
+  mpg: number;
+  maxSeats?: number;
+};
+
+export function useVolunteerAsDriver() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ postId, mpg, maxSeats }: VolunteerAsDriverInput) => {
+      const { error } = await supabase.rpc('volunteer_as_driver', {
+        p_post_id: postId,
+        p_mpg: mpg,
+        p_max_seats: maxSeats ?? null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_d, { postId }) => {
+      qc.invalidateQueries({ queryKey: ['ride-posts'] });
+      qc.invalidateQueries({ queryKey: ['ride-post', postId] });
+      qc.invalidateQueries({ queryKey: ['ride-post-interests', postId] });
+      qc.invalidateQueries({ queryKey: ['my-ride-post-interests'] });
+    },
+  });
+}
+
 export function useLeaveRidePost() {
   const qc = useQueryClient();
   return useMutation({

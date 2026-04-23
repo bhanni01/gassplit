@@ -53,6 +53,7 @@ export default function RootLayout() {
           <Stack.Screen name="ride/edit/[id]" />
           <Stack.Screen name="ride-post/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="ride-post/[id]" />
+          <Stack.Screen name="ride-post/volunteer/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="vehicle/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="vehicle/[id]" />
         </Stack>

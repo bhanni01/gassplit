@@ -12,7 +12,7 @@ import {
   type MyInvitation,
 } from '@/hooks/useRidePosts';
 import { useSession } from '@/stores/session';
-import { calculateRideCost, ESTIMATED_MPG } from '@/lib/cost';
+import { calculateRideCost } from '@/lib/cost';
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
@@ -58,11 +58,8 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
   const isDriverMode = p.kind === 'passengers_wanted';
   const seatsLeft = Math.max(0, (p.max_seats ?? 0) - p.joined_count);
   const extrasTotal = Number(p.tolls_amount ?? 0) + Number(p.extras_amount ?? 0);
-  // For driver_wanted posts with fillable cost fields, estimate with ESTIMATED_MPG
-  const mpgForCost = p.mpg ?? (isDriverMode ? null : ESTIMATED_MPG);
-  const costEstimate = !isDriverMode && !p.mpg;
   const costEach = postCostForViewer(
-    p.distance_mi, mpgForCost, p.price_per_gal,
+    p.distance_mi, p.mpg, p.price_per_gal,
     p.joined_count, amJoined, amCreator, extrasTotal,
   );
   const collecting = amCreator && isDriverMode && costEach !== null ? costEach * p.joined_count : null;
@@ -107,7 +104,7 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
             {amountValue !== null ? (
               <View className="items-end">
                 <Text variant="muted" className="text-xs">{amountLabel}</Text>
-                <Text variant="body">{costEstimate ? '~' : ''}${amountValue}</Text>
+                <Text variant="body">${amountValue}</Text>
               </View>
             ) : null}
           </View>
@@ -120,18 +117,15 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
 
 function InvitationCard({ invitation }: { invitation: MyInvitation }) {
   const p = invitation.post;
-  const isDriverMode = p.kind === 'passengers_wanted';
   const extrasTotal = Number(p.tolls_amount ?? 0) + Number(p.extras_amount ?? 0);
-  const mpgForCost = p.mpg ?? (isDriverMode ? null : ESTIMATED_MPG);
-  const costEstimate = !isDriverMode && !p.mpg;
   // You're being invited, so the count when you accept = accepted + 1 (you).
   const passCount = invitation.accepted_count + 1;
-  const costEach = mpgForCost && p.distance_mi && p.price_per_gal !== null
+  const costEach = p.mpg && p.distance_mi && p.price_per_gal !== null
     ? (() => {
         try {
           return calculateRideCost({
             distanceMi: p.distance_mi,
-            mpg: mpgForCost,
+            mpg: p.mpg,
             pricePerGal: p.price_per_gal,
             passengerCount: passCount,
             extrasTotal,
@@ -173,15 +167,15 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
       {costEach !== null ? (
         <View className="flex-row items-center justify-between">
           <Text variant="muted">Your share if you accept</Text>
-          <Text variant="body">{costEstimate ? '~' : ''}${costEach}</Text>
+          <Text variant="body">${costEach}</Text>
         </View>
       ) : (
-        <Text variant="muted">Cost not set yet.</Text>
+        <Text variant="muted">Cost locks in once a driver volunteers.</Text>
       )}
       <View className="flex-row gap-2 pt-1">
         <View className="flex-1">
           <Button
-            label={costEach !== null ? `Accept · ${costEstimate ? '~' : ''}$${costEach}` : 'Accept'}
+            label={costEach !== null ? `Accept · $${costEach}` : 'Accept'}
             onPress={handleAccept}
             loading={accept.isPending}
           />

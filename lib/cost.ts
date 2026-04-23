@@ -1,10 +1,3 @@
-/**
- * When a passenger posts a "looking for driver" ride, the car's MPG is unknown
- * until a driver volunteers. We use this constant to estimate per-person cost
- * up-front — roughly the US fleet average for passenger cars.
- */
-export const ESTIMATED_MPG = 25;
-
 export type RideCostInput = {
   distanceMi: number;
   mpg: number;

@@ -5,7 +5,7 @@ import { Screen, Text, Input, Button, Card, Header, DateTimeField, Divider } fro
 import { useCreateRidePost, useCreateDriverWantedPost } from '@/hooks/useRidePosts';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useFriends } from '@/hooks/useFriends';
-import { calculateRideCost, ESTIMATED_MPG } from '@/lib/cost';
+import { calculateRideCost } from '@/lib/cost';
 import type { RidePostKind } from '@/types/db';
 
 export default function NewRidePost() {
@@ -64,28 +64,8 @@ export default function NewRidePost() {
     }
   }, [kind, distance, mpgEffective, pricePerGal, seats, tollsNum, extrasNum]);
 
-  // Driver-wanted preview: estimates per-person cost using ESTIMATED_MPG
-  // and the number of invited passengers + the poster (+1).
   const dwTollsNum = Number(dwTolls) || 0;
   const dwExtrasNum = Number(dwExtras) || 0;
-  const dwPreview = useMemo(() => {
-    if (kind !== 'driver_wanted') return null;
-    const d = Number(dwDistance);
-    const p = Number(dwPrice);
-    const passCount = invited.size + 1; // poster + invitees
-    if (!Number.isFinite(d) || d <= 0 || !Number.isFinite(p) || p < 0) return null;
-    try {
-      return calculateRideCost({
-        distanceMi: d,
-        mpg: ESTIMATED_MPG,
-        pricePerGal: p,
-        passengerCount: passCount,
-        extrasTotal: dwTollsNum + dwExtrasNum,
-      });
-    } catch {
-      return null;
-    }
-  }, [kind, dwDistance, dwPrice, invited.size, dwTollsNum, dwExtrasNum]);
 
   function toggleInvite(id: string) {
     setInvited((s) => {
@@ -272,26 +252,12 @@ export default function NewRidePost() {
               )}
             </View>
 
-            {dwPreview ? (
-              <>
-                <Divider />
-                <Card className="gap-2">
-                  <Text variant="label">Estimated cost each</Text>
-                  <Text variant="muted">
-                    Based on {ESTIMATED_MPG} mpg (approx) and {invited.size + 1} people going.
-                    Actual MPG is set when a driver joins.
-                  </Text>
-                  <View className="flex-row justify-between">
-                    <Text variant="muted">Total</Text>
-                    <Text variant="body">${dwPreview.totalCost}</Text>
-                  </View>
-                  <View className="flex-row justify-between">
-                    <Text variant="muted">Per person</Text>
-                    <Text variant="title">~${dwPreview.perPassenger}</Text>
-                  </View>
-                </Card>
-              </>
-            ) : null}
+            <Divider />
+            <Card>
+              <Text variant="muted">
+                Cost locks in once a driver volunteers — their vehicle's MPG sets the total.
+              </Text>
+            </Card>
           </>
         )}
 
