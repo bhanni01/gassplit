@@ -170,15 +170,7 @@ export default function ProfileScreen() {
               paddingHorizontal: 24,
             }}
           >
-            <View className="flex-row items-start justify-between">
-              <View>
-                <Text style={{ color: '#EEEBE6', fontSize: 20, fontWeight: '700' }}>
-                  {profile?.display_name ?? 'Profile'}
-                </Text>
-                <Text style={{ color: '#EEEBE6', opacity: 0.75 }}>
-                  @{profile?.friend_code ?? '—'}
-                </Text>
-              </View>
+            <View className="flex-row items-start justify-end">
               <Pressable
                 onPress={() => router.push('/qr/share')}
                 hitSlop={8}
@@ -198,7 +190,7 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Floating avatar — overlaps arc bottom */}
+        {/* Floating avatar — tap to change photo */}
         <View style={{ alignItems: 'center', marginTop: -56 }}>
           <Pressable
             onPress={handleChangePhoto}
@@ -208,6 +200,7 @@ export default function ProfileScreen() {
               padding: 4,
               borderRadius: 100,
             }}
+            accessibilityLabel="Change profile photo"
           >
             <Avatar
               url={profile?.avatar_url}
@@ -216,17 +209,11 @@ export default function ProfileScreen() {
               size={96}
             />
           </Pressable>
-          <Pressable
-            onPress={handleChangePhoto}
-            disabled={uploadingPhoto}
-            className="mt-2"
-          >
-            <Text variant="muted" className="text-xs">
-              {uploadingPhoto
-                ? 'Uploading…'
-                : profile?.avatar_url ? 'Change photo' : 'Add photo'}
-            </Text>
-          </Pressable>
+          <View className="items-center pt-3">
+            <Text variant="title">{profile?.display_name ?? 'Your name'}</Text>
+            <Text variant="muted">@{profile?.friend_code ?? '—'}</Text>
+            {uploadingPhoto ? <Text variant="muted" className="text-xs pt-1">Uploading…</Text> : null}
+          </View>
         </View>
 
         {/* Quick actions */}
@@ -248,15 +235,30 @@ export default function ProfileScreen() {
           />
         </View>
 
-        {/* Edit name panel, toggled */}
+        {/* Edit panel, toggled */}
         {editing ? (
           <View className="px-6 pt-4">
             <Card className="gap-3">
               <Text variant="label">Display name</Text>
               <Input value={name} onChangeText={setName} placeholder="Your name" />
+              <Text variant="label">Username</Text>
+              <Input
+                value={username}
+                onChangeText={setUsername}
+                placeholder="username"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={20}
+              />
+              <Text variant="muted" className="text-xs">
+                3–20 letters, numbers, or underscore. Friends add you by this.
+              </Text>
+              {saveError ? (
+                <Text variant="muted" className="text-red-500">{saveError}</Text>
+              ) : null}
               <View className="flex-row gap-2">
                 <View className="flex-1">
-                  <Button label="Save" onPress={handleSaveName} loading={updateProfile.isPending} />
+                  <Button label="Save" onPress={handleSaveProfile} loading={updateProfile.isPending} />
                 </View>
                 <View className="flex-1">
                   <Button
@@ -264,6 +266,8 @@ export default function ProfileScreen() {
                     variant="secondary"
                     onPress={() => {
                       setName(profile?.display_name ?? '');
+                      setUsername(profile?.friend_code ?? '');
+                      setSaveError(null);
                       setEditing(false);
                     }}
                   />

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, View, useColorScheme } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Screen, Text, Input, Button, Card, Divider, Badge, Avatar } from '@/components/ui';
+import { Text, Input, Button, Card, Divider, Badge, Avatar, ArcHeader } from '@/components/ui';
 import {
   useFriends,
   useFriendRequests,
@@ -54,13 +54,11 @@ export default function FriendsScreen() {
   }
 
   return (
-    <Screen padded={false}>
-      <View className="px-6 pt-4 pb-3">
-        <Text variant="display">Friends</Text>
-      </View>
+    <View className="flex-1 bg-paper dark:bg-ink">
+      <ArcHeader title="Friends" />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        <View className="px-6 pb-4 gap-3">
+        <View className="px-6 pb-4 gap-3 pt-2">
           <Card className="gap-3">
             <View className="flex-row items-center gap-3">
               <Avatar
@@ -249,6 +247,6 @@ export default function FriendsScreen() {
           );
         })()}
       </ScrollView>
-    </Screen>
+    </View>
   );
 }

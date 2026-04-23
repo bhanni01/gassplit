@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Screen, Text, Button, Card, Divider, Badge, type BadgeVariant } from '@/components/ui';
+import { Text, Button, Card, Divider, Badge, ArcHeader, type BadgeVariant } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
 import {
   useRidePosts,
@@ -419,12 +419,10 @@ export default function RidesScreen() {
   const hasConfirmed = hasDriverRides || hasPassengerRides;
 
   return (
-    <Screen padded={false}>
-      <View className="px-6 pt-4 pb-3">
-        <Text variant="display">Rides</Text>
-      </View>
+    <View className="flex-1 bg-paper dark:bg-ink">
+      <ArcHeader title="Rides" />
 
-      <View className="px-6 flex-row gap-2 pb-3">
+      <View className="px-6 flex-row gap-2 pb-3 pt-2">
         <View className="flex-1">
           <Button label="Create" onPress={() => router.push('/ride/new')} />
         </View>
@@ -572,6 +570,6 @@ export default function RidesScreen() {
           </View>
         ) : null}
       </ScrollView>
-    </Screen>
+    </View>
   );
 }
