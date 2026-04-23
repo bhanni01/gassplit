@@ -16,11 +16,11 @@ function errMsg(e: unknown): string {
 }
 
 function parseCode(data: string): string | null {
-  // Supported forms: raw 6-char code, or gassplit://add-friend/CODE
+  // Supported forms: raw username, or gassplit://add-friend/USERNAME
   const trimmed = data.trim();
-  if (/^[A-Z0-9]{6}$/i.test(trimmed)) return trimmed.toUpperCase();
-  const match = trimmed.match(/add-friend\/([A-Z0-9]{6})/i);
-  return match ? match[1].toUpperCase() : null;
+  if (/^[a-zA-Z0-9_]{3,20}$/.test(trimmed)) return trimmed;
+  const match = trimmed.match(/add-friend\/([a-zA-Z0-9_]{3,20})/);
+  return match ? match[1] : null;
 }
 
 export default function ScanQR() {

@@ -61,16 +61,44 @@ export default function ProfileScreen() {
   const scheme = useColorScheme();
 
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
   const [editing, setEditing] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!editing) setName(profile?.display_name ?? '');
-  }, [profile?.display_name, editing]);
+    if (!editing) {
+      setName(profile?.display_name ?? '');
+      setUsername(profile?.friend_code ?? '');
+    }
+  }, [profile?.display_name, profile?.friend_code, editing]);
 
-  async function handleSaveName() {
-    await updateProfile.mutateAsync({ display_name: name.trim() || null });
-    setEditing(false);
+  async function handleSaveProfile() {
+    setSaveError(null);
+    const trimmedUser = username.trim().replace(/^@/, '');
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(trimmedUser)) {
+      setSaveError('Username must be 3–20 letters, numbers, or underscore');
+      return;
+    }
+    const patch: { display_name: string | null; friend_code?: string } = {
+      display_name: name.trim() || null,
+    };
+    if (trimmedUser && trimmedUser !== profile?.friend_code) {
+      patch.friend_code = trimmedUser;
+    }
+    try {
+      await updateProfile.mutateAsync(patch);
+      setEditing(false);
+    } catch (e: unknown) {
+      let msg = 'Could not save';
+      if (e instanceof Error) msg = e.message;
+      else if (e && typeof e === 'object' && 'message' in e && typeof (e as { message: unknown }).message === 'string') {
+        msg = (e as { message: string }).message;
+      }
+      // Supabase unique-violation surfaces as "duplicate key value violates unique constraint"
+      if (/duplicate|unique/i.test(msg)) msg = 'That username is already taken';
+      setSaveError(msg);
+    }
   }
 
   async function handleChangePhoto() {
@@ -113,12 +141,10 @@ export default function ProfileScreen() {
 
   const paperBg = scheme === 'dark' ? '#0a0a0a' : '#EEEBE6';
   const insets = useSafeAreaInsets();
-  // Arc-shaped header: rectangle on top + bottom edge that dips in the middle.
-  // SVG path: M 0 0 L 100 0 L 100 Y_SIDES Q 50 Y_PEAK 0 Y_SIDES Z
-  // Y_SIDES = where the arc starts on the sides; Y_PEAK = where the middle dips.
+  // Compact arc header — just enough room for the QR icon.
   const headerTopInset = insets.top;
-  const headerContentHeight = 92; // name block
-  const headerArcHeight = 52; // how deep the arc dips
+  const headerContentHeight = 48;
+  const headerArcHeight = 48;
   const headerHeight = headerTopInset + headerContentHeight + headerArcHeight;
 
   return (

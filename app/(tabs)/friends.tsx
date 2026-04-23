@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, View, useColorScheme } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Screen, Text, Input, Button, Card, Divider, Badge, Avatar } from '@/components/ui';
 import {
   useFriends,
@@ -23,7 +24,9 @@ export default function FriendsScreen() {
   const accept = useAcceptFriendRequest();
   const reject = useRejectFriendRequest();
   const router = useRouter();
+  const scheme = useColorScheme();
   const [code, setCode] = useState('');
+  const iconColor = scheme === 'dark' ? '#fafafa' : '#0a0a0a';
 
   const incoming = (requests ?? []).filter((r) => r.to_user_id === userId);
   const outgoing = (requests ?? []).filter((r) => r.from_user_id === userId);
@@ -70,20 +73,51 @@ export default function FriendsScreen() {
                 <Text variant="label">Your code</Text>
                 <Text variant="title">{profile?.friend_code ?? '—'}</Text>
               </View>
+              <Pressable
+                onPress={() => router.push('/qr/share')}
+                hitSlop={8}
+                accessibilityLabel="Show my QR"
+                style={{
+                  borderColor: '#d9d6d0',
+                  borderWidth: 1,
+                  height: 44,
+                  width: 44,
+                  borderRadius: 22,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="qr-code-outline" size={22} color={iconColor} />
+              </Pressable>
             </View>
             <Button label="Share my code" variant="secondary" onPress={handleShare} />
           </Card>
 
           <Card className="gap-3">
-            <Text variant="label">Send friend request</Text>
+            <Text variant="label">Add a friend</Text>
             <Input
               value={code}
-              onChangeText={(t) => setCode(t.toUpperCase())}
-              autoCapitalize="characters"
-              maxLength={6}
-              placeholder="ABC123"
+              onChangeText={setCode}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={20}
+              placeholder="username"
             />
             <Button label="Send request" onPress={handleSend} loading={send.isPending} />
+
+            <View className="flex-row items-center gap-2 pt-1">
+              <View style={{ flex: 1, height: 1, backgroundColor: '#d9d6d0' }} />
+              <Text variant="muted" className="text-xs">or</Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: '#d9d6d0' }} />
+            </View>
+
+            <Pressable
+              onPress={() => router.push('/qr/scan')}
+              className="h-14 rounded-2xl border border-line dark:border-[#262626] flex-row items-center justify-center gap-2 active:opacity-70"
+            >
+              <Ionicons name="scan-outline" size={20} color={iconColor} />
+              <Text variant="body" className="font-medium">Scan QR code</Text>
+            </Pressable>
           </Card>
         </View>
 

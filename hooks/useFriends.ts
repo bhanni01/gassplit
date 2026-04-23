@@ -43,12 +43,16 @@ export function useFriendRequests() {
   });
 }
 
+const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
+
 export function useSendFriendRequest() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (friendCode: string): Promise<string | null> => {
-      const code = friendCode.trim().toUpperCase();
-      if (code.length !== 6) throw new Error('Friend codes are 6 characters');
+      const code = friendCode.trim().replace(/^@/, '');
+      if (!USERNAME_RE.test(code)) {
+        throw new Error('Username must be 3–20 letters, numbers, or _');
+      }
       const { data, error } = await supabase.rpc('send_friend_request', { p_code: code });
       if (error) throw error;
       return data as string | null;
