@@ -88,23 +88,29 @@ export function useRidePostInterests(postId: string | undefined) {
   });
 }
 
-// Returns map of post_id → status (accepted / pending) for the current user
+// Returns map of post_id → { status, role } for the current user
+export type MyInterestEntry = { status: RidePostInterestStatus; role: RidePostInterestRole };
+
 export function useMyInterests() {
   const user = useSession((s) => s.user);
   return useQuery({
     queryKey: ['my-ride-post-interests', user?.id],
     enabled: !!user?.id,
     refetchInterval: 5000,
-    queryFn: async (): Promise<Record<string, RidePostInterestStatus>> => {
+    queryFn: async (): Promise<Record<string, MyInterestEntry>> => {
       if (!user?.id) return {};
       const { data, error } = await supabase
         .from('ride_post_interests')
-        .select('post_id, status')
+        .select('post_id, status, role')
         .eq('user_id', user.id);
       if (error) throw error;
-      const map: Record<string, RidePostInterestStatus> = {};
-      for (const row of (data ?? []) as { post_id: string; status: RidePostInterestStatus }[]) {
-        map[row.post_id] = row.status;
+      const map: Record<string, MyInterestEntry> = {};
+      for (const row of (data ?? []) as {
+        post_id: string;
+        status: RidePostInterestStatus;
+        role: RidePostInterestRole;
+      }[]) {
+        map[row.post_id] = { status: row.status, role: row.role };
       }
       return map;
     },

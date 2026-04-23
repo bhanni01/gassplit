@@ -78,7 +78,7 @@ export default function RidePostDetail() {
     );
   }
 
-  const myStatus = myInterests?.[post.id]; // 'accepted' | 'pending' | undefined
+  const myStatus = myInterests?.[post.id]?.status; // 'accepted' | 'pending' | undefined
   const amCreator = post.creator_id === userId;
   const amJoined = myStatus === 'accepted';
   const amInvited = myStatus === 'pending';
