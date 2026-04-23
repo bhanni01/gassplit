@@ -1,7 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/stores/session';
-import type { Profile, RidePost, RidePostKind } from '@/types/db';
+import type {
+  Profile,
+  RidePost,
+  RidePostKind,
+  RidePostInterestRole,
+  RidePostInterestStatus,
+} from '@/types/db';
 
 export type RidePostWithCreator = RidePost & {
   creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
@@ -17,16 +23,16 @@ export function useRidePosts() {
     queryFn: async (): Promise<RidePostWithCreator[]> => {
       const { data, error } = await supabase
         .from('ride_posts')
-        .select('*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(user_id)')
+        .select('*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(user_id, status)')
         .eq('status', 'open')
         .order('scheduled_for', { ascending: true });
       if (error) throw error;
       return ((data ?? []) as unknown as (RidePost & {
         creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
-        interests: { user_id: string }[];
+        interests: { user_id: string; status: RidePostInterestStatus }[];
       })[]).map((p) => ({
         ...p,
-        joined_count: p.interests?.length ?? 0,
+        joined_count: (p.interests ?? []).filter((i) => i.status === 'accepted').length,
       }));
     },
   });
@@ -50,41 +56,86 @@ export function useRidePost(id: string | undefined) {
   });
 }
 
+export type RidePostInterestRow = {
+  post_id: string;
+  user_id: string;
+  role: RidePostInterestRole;
+  status: RidePostInterestStatus;
+  created_at: string;
+  user: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+};
+
 export function useRidePostInterests(postId: string | undefined) {
   return useQuery({
     queryKey: ['ride-post-interests', postId],
     enabled: !!postId,
     refetchInterval: 5000,
-    queryFn: async () => {
+    queryFn: async (): Promise<RidePostInterestRow[]> => {
       if (!postId) return [];
       const { data, error } = await supabase
         .from('ride_post_interests')
         .select('*, user:user_id(id, display_name, friend_code)')
         .eq('post_id', postId);
       if (error) throw error;
-      return (data ?? []) as unknown as {
-        post_id: string;
-        user_id: string;
-        created_at: string;
-        user: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
-      }[];
+      return (data ?? []) as unknown as RidePostInterestRow[];
     },
   });
 }
 
+// Returns map of post_id → status (accepted / pending) for the current user
 export function useMyInterests() {
   const user = useSession((s) => s.user);
   return useQuery({
     queryKey: ['my-ride-post-interests', user?.id],
     enabled: !!user?.id,
-    queryFn: async (): Promise<Set<string>> => {
-      if (!user?.id) return new Set();
+    refetchInterval: 5000,
+    queryFn: async (): Promise<Record<string, RidePostInterestStatus>> => {
+      if (!user?.id) return {};
       const { data, error } = await supabase
         .from('ride_post_interests')
-        .select('post_id')
+        .select('post_id, status')
         .eq('user_id', user.id);
       if (error) throw error;
-      return new Set((data ?? []).map((r: { post_id: string }) => r.post_id));
+      const map: Record<string, RidePostInterestStatus> = {};
+      for (const row of (data ?? []) as { post_id: string; status: RidePostInterestStatus }[]) {
+        map[row.post_id] = row.status;
+      }
+      return map;
+    },
+  });
+}
+
+// Invitations the current user has received (pending interests on posts they didn't create)
+export type MyInvitation = {
+  post: RidePost & { creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'> };
+  accepted_count: number;
+};
+
+export function useMyInvitations() {
+  const user = useSession((s) => s.user);
+  return useQuery({
+    queryKey: ['my-ride-post-invitations', user?.id],
+    enabled: !!user?.id,
+    refetchInterval: 5000,
+    queryFn: async (): Promise<MyInvitation[]> => {
+      if (!user?.id) return [];
+      const { data, error } = await supabase
+        .from('ride_post_interests')
+        .select('post:post_id(*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(status))')
+        .eq('user_id', user.id)
+        .eq('status', 'pending');
+      if (error) throw error;
+      return ((data ?? []) as unknown as {
+        post: RidePost & {
+          creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+          interests: { status: RidePostInterestStatus }[];
+        };
+      }[])
+        .filter((r) => r.post && r.post.status === 'open')
+        .map((r) => ({
+          post: r.post,
+          accepted_count: (r.post.interests ?? []).filter((i) => i.status === 'accepted').length,
+        }));
     },
   });
 }
@@ -127,6 +178,11 @@ export type CreateDriverWantedInput = {
   scheduled_for: string;
   notes?: string;
   invited_user_ids: string[];
+  distance_mi?: number;
+  price_per_gal?: number;
+  tolls_amount?: number;
+  extras_amount?: number;
+  max_seats?: number;
 };
 
 export function useCreateDriverWantedPost() {
@@ -139,6 +195,11 @@ export function useCreateDriverWantedPost() {
         p_scheduled_for: input.scheduled_for,
         p_notes: input.notes ?? null,
         p_invited_user_ids: input.invited_user_ids,
+        p_distance_mi: input.distance_mi ?? null,
+        p_price_per_gal: input.price_per_gal ?? null,
+        p_tolls_amount: input.tolls_amount ?? null,
+        p_extras_amount: input.extras_amount ?? null,
+        p_max_seats: input.max_seats ?? null,
       });
       if (error) throw error;
       return data as string;
@@ -146,6 +207,7 @@ export function useCreateDriverWantedPost() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['ride-posts'] });
       qc.invalidateQueries({ queryKey: ['my-ride-post-interests'] });
+      qc.invalidateQueries({ queryKey: ['my-ride-post-invitations'] });
     },
   });
 }
@@ -153,11 +215,11 @@ export function useCreateDriverWantedPost() {
 export function useJoinRidePost() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (postId: string) => {
-      const { error } = await supabase.rpc('join_ride_post', { p_post_id: postId });
+    mutationFn: async ({ postId, role }: { postId: string; role: RidePostInterestRole }) => {
+      const { error } = await supabase.rpc('join_ride_post', { p_post_id: postId, p_role: role });
       if (error) throw error;
     },
-    onSuccess: (_d, postId) => {
+    onSuccess: (_d, { postId }) => {
       qc.invalidateQueries({ queryKey: ['ride-posts'] });
       qc.invalidateQueries({ queryKey: ['ride-post', postId] });
       qc.invalidateQueries({ queryKey: ['ride-post-interests', postId] });
@@ -199,3 +261,32 @@ export function useCancelRidePost() {
   });
 }
 
+export function useAcceptInvitation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (postId: string) => {
+      const { error } = await supabase.rpc('accept_ride_post_invitation', { p_post_id: postId });
+      if (error) throw error;
+    },
+    onSuccess: (_d, postId) => {
+      qc.invalidateQueries({ queryKey: ['ride-posts'] });
+      qc.invalidateQueries({ queryKey: ['ride-post', postId] });
+      qc.invalidateQueries({ queryKey: ['ride-post-interests', postId] });
+      qc.invalidateQueries({ queryKey: ['my-ride-post-interests'] });
+      qc.invalidateQueries({ queryKey: ['my-ride-post-invitations'] });
+    },
+  });
+}
+
+export function useDeclineInvitation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (postId: string) => {
+      const { error } = await supabase.rpc('decline_ride_post_invitation', { p_post_id: postId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-ride-post-invitations'] });
+    },
+  });
+}

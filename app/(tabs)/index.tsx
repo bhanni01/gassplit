@@ -1,10 +1,18 @@
-import { Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Screen, Text, Button, Card, Divider } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
-import { useRidePosts, useMyInterests, type RidePostWithCreator } from '@/hooks/useRidePosts';
+import {
+  useRidePosts,
+  useMyInterests,
+  useMyInvitations,
+  useAcceptInvitation,
+  useDeclineInvitation,
+  type RidePostWithCreator,
+  type MyInvitation,
+} from '@/hooks/useRidePosts';
 import { useSession } from '@/stores/session';
-import { calculateRideCost } from '@/lib/cost';
+import { calculateRideCost, ESTIMATED_MPG } from '@/lib/cost';
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
@@ -47,30 +55,38 @@ type OpenPostCardProps = {
 };
 
 function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
+  const isDriverMode = p.kind === 'passengers_wanted';
   const seatsLeft = Math.max(0, (p.max_seats ?? 0) - p.joined_count);
   const extrasTotal = Number(p.tolls_amount ?? 0) + Number(p.extras_amount ?? 0);
+  // For driver_wanted posts with fillable cost fields, estimate with ESTIMATED_MPG
+  const mpgForCost = p.mpg ?? (isDriverMode ? null : ESTIMATED_MPG);
+  const costEstimate = !isDriverMode && !p.mpg;
   const costEach = postCostForViewer(
-    p.distance_mi, p.mpg, p.price_per_gal,
+    p.distance_mi, mpgForCost, p.price_per_gal,
     p.joined_count, amJoined, amCreator, extrasTotal,
   );
-  const collecting = amCreator && costEach !== null ? costEach * p.joined_count : null;
+  const collecting = amCreator && isDriverMode && costEach !== null ? costEach * p.joined_count : null;
   const amountLabel = amCreator
     ? 'You collect'
     : amJoined
       ? 'You owe'
-      : seatsLeft > 0
-        ? 'If you join'
-        : 'Cost each';
-  const amountValue = amCreator ? collecting : costEach;
+      : isDriverMode && seatsLeft === 0
+        ? 'Cost each'
+        : 'If you join';
+  const amountValue = amCreator && isDriverMode ? collecting : costEach;
+
+  const topLabel = isDriverMode
+    ? (amCreator ? 'Open ride (yours)' : 'Open ride')
+    : (amCreator ? 'Looking for driver (yours)' : 'Looking for driver');
 
   return (
     <Link href={{ pathname: '/ride-post/[id]', params: { id: p.id } }} asChild>
       <Pressable>
         <Card className="gap-2">
           <View className="flex-row items-center justify-between">
-            <Text variant="label">{amCreator ? 'Open ride (yours)' : 'Open ride'}</Text>
+            <Text variant="label">{topLabel}</Text>
             <Text variant="muted">
-              {amCreator ? 'driver' : (p.creator.display_name ?? p.creator.friend_code)}
+              {amCreator ? (isDriverMode ? 'driver' : 'you') : (p.creator.display_name ?? p.creator.friend_code)}
             </Text>
           </View>
           <Text variant="title">
@@ -78,14 +94,20 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
           </Text>
           <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
           <View className="flex-row items-center justify-between">
-            <Text variant="muted">
-              {p.joined_count} / {p.max_seats ?? '—'} seats
-              {seatsLeft > 0 ? ` · ${seatsLeft} left` : ' · full'}
-            </Text>
+            {isDriverMode ? (
+              <Text variant="muted">
+                {p.joined_count} / {p.max_seats ?? '—'} seats
+                {seatsLeft > 0 ? ` · ${seatsLeft} left` : ' · full'}
+              </Text>
+            ) : (
+              <Text variant="muted">
+                {p.joined_count} going{costEach === null ? ' · cost TBD' : ''}
+              </Text>
+            )}
             {amountValue !== null ? (
               <View className="items-end">
                 <Text variant="muted" className="text-xs">{amountLabel}</Text>
-                <Text variant="body">${amountValue}</Text>
+                <Text variant="body">{costEstimate ? '~' : ''}${amountValue}</Text>
               </View>
             ) : null}
           </View>
@@ -96,11 +118,88 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
   );
 }
 
+function InvitationCard({ invitation }: { invitation: MyInvitation }) {
+  const p = invitation.post;
+  const isDriverMode = p.kind === 'passengers_wanted';
+  const extrasTotal = Number(p.tolls_amount ?? 0) + Number(p.extras_amount ?? 0);
+  const mpgForCost = p.mpg ?? (isDriverMode ? null : ESTIMATED_MPG);
+  const costEstimate = !isDriverMode && !p.mpg;
+  // You're being invited, so the count when you accept = accepted + 1 (you).
+  const passCount = invitation.accepted_count + 1;
+  const costEach = mpgForCost && p.distance_mi && p.price_per_gal !== null
+    ? (() => {
+        try {
+          return calculateRideCost({
+            distanceMi: p.distance_mi,
+            mpg: mpgForCost,
+            pricePerGal: p.price_per_gal,
+            passengerCount: passCount,
+            extrasTotal,
+          }).perPassenger;
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+
+  const accept = useAcceptInvitation();
+  const decline = useDeclineInvitation();
+
+  async function handleAccept() {
+    try {
+      await accept.mutateAsync(p.id);
+    } catch (e: unknown) {
+      Alert.alert('Could not accept', e instanceof Error ? e.message : 'Unknown error');
+    }
+  }
+  async function handleDecline() {
+    try {
+      await decline.mutateAsync(p.id);
+    } catch (e: unknown) {
+      Alert.alert('Could not decline', e instanceof Error ? e.message : 'Unknown error');
+    }
+  }
+
+  return (
+    <Card className="gap-2">
+      <View className="flex-row items-center justify-between">
+        <Text variant="label">Invitation</Text>
+        <Text variant="muted">{p.creator.display_name ?? p.creator.friend_code}</Text>
+      </View>
+      <Text variant="title">
+        {p.origin_label ? `${p.origin_label} → ` : ''}{p.dest_label}
+      </Text>
+      <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
+      {costEach !== null ? (
+        <View className="flex-row items-center justify-between">
+          <Text variant="muted">Your share if you accept</Text>
+          <Text variant="body">{costEstimate ? '~' : ''}${costEach}</Text>
+        </View>
+      ) : (
+        <Text variant="muted">Cost not set yet.</Text>
+      )}
+      <View className="flex-row gap-2 pt-1">
+        <View className="flex-1">
+          <Button
+            label={costEach !== null ? `Accept · ${costEstimate ? '~' : ''}$${costEach}` : 'Accept'}
+            onPress={handleAccept}
+            loading={accept.isPending}
+          />
+        </View>
+        <View className="flex-1">
+          <Button label="Decline" variant="secondary" onPress={handleDecline} loading={decline.isPending} />
+        </View>
+      </View>
+    </Card>
+  );
+}
+
 export default function RidesScreen() {
   const { data: rides, isLoading } = useRides();
   const { data: myShares } = useMyParticipations();
   const { data: posts } = useRidePosts();
   const { data: myInterests } = useMyInterests();
+  const { data: invitations } = useMyInvitations();
   const userId = useSession((s) => s.user?.id);
   const router = useRouter();
 
@@ -129,6 +228,20 @@ export default function RidesScreen() {
       <Divider />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        {invitations && invitations.length > 0 ? (
+          <>
+            <View className="px-6 pt-4 pb-1">
+              <Text variant="label">Ride invitations</Text>
+            </View>
+            <View className="px-6 py-3 gap-2">
+              {invitations.map((inv) => (
+                <InvitationCard key={inv.post.id} invitation={inv} />
+              ))}
+            </View>
+            <Divider />
+          </>
+        ) : null}
+
         {friendOpenPosts.length > 0 ? (
           <>
             <View className="px-6 pt-4 pb-1">
@@ -140,7 +253,7 @@ export default function RidesScreen() {
                   key={p.id}
                   post={p}
                   amCreator={false}
-                  amJoined={myInterests?.has(p.id) ?? false}
+                  amJoined={myInterests?.[p.id] === 'accepted'}
                 />
               ))}
             </View>

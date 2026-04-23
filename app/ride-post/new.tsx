@@ -5,7 +5,7 @@ import { Screen, Text, Input, Button, Card, Header, DateTimeField, Divider } fro
 import { useCreateRidePost, useCreateDriverWantedPost } from '@/hooks/useRidePosts';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useFriends } from '@/hooks/useFriends';
-import { calculateRideCost } from '@/lib/cost';
+import { calculateRideCost, ESTIMATED_MPG } from '@/lib/cost';
 import type { RidePostKind } from '@/types/db';
 
 export default function NewRidePost() {
@@ -33,6 +33,10 @@ export default function NewRidePost() {
 
   // Passenger-mode (driver_wanted) fields
   const [invited, setInvited] = useState<Set<string>>(new Set());
+  const [dwDistance, setDwDistance] = useState('');
+  const [dwPrice, setDwPrice] = useState('');
+  const [dwTolls, setDwTolls] = useState('');
+  const [dwExtras, setDwExtras] = useState('');
 
   const vehicle = vehicles?.find((v) => v.id === vehicleId);
   const mpgEffective = vehicle ? vehicle.mpg : Number(customMpg);
@@ -59,6 +63,29 @@ export default function NewRidePost() {
       return null;
     }
   }, [kind, distance, mpgEffective, pricePerGal, seats, tollsNum, extrasNum]);
+
+  // Driver-wanted preview: estimates per-person cost using ESTIMATED_MPG
+  // and the number of invited passengers + the poster (+1).
+  const dwTollsNum = Number(dwTolls) || 0;
+  const dwExtrasNum = Number(dwExtras) || 0;
+  const dwPreview = useMemo(() => {
+    if (kind !== 'driver_wanted') return null;
+    const d = Number(dwDistance);
+    const p = Number(dwPrice);
+    const passCount = invited.size + 1; // poster + invitees
+    if (!Number.isFinite(d) || d <= 0 || !Number.isFinite(p) || p < 0) return null;
+    try {
+      return calculateRideCost({
+        distanceMi: d,
+        mpg: ESTIMATED_MPG,
+        pricePerGal: p,
+        passengerCount: passCount,
+        extrasTotal: dwTollsNum + dwExtrasNum,
+      });
+    } catch {
+      return null;
+    }
+  }, [kind, dwDistance, dwPrice, invited.size, dwTollsNum, dwExtrasNum]);
 
   function toggleInvite(id: string) {
     setInvited((s) => {
@@ -109,6 +136,10 @@ export default function NewRidePost() {
           scheduled_for: scheduledFor.toISOString(),
           notes: notes.trim() || undefined,
           invited_user_ids: Array.from(invited),
+          distance_mi: Number(dwDistance) > 0 ? Number(dwDistance) : undefined,
+          price_per_gal: Number(dwPrice) >= 0 && dwPrice ? Number(dwPrice) : undefined,
+          tolls_amount: dwTollsNum,
+          extras_amount: dwExtrasNum,
         });
       }
       router.back();
@@ -214,12 +245,16 @@ export default function NewRidePost() {
         ) : (
           <>
             <Card className="gap-4">
+              <Input label="Distance (mi, optional)" value={dwDistance} onChangeText={setDwDistance} keyboardType="decimal-pad" placeholder="340" />
+              <Input label="Gas price ($/gal, optional)" value={dwPrice} onChangeText={setDwPrice} keyboardType="decimal-pad" placeholder="4.50" />
+              <Input label="Tolls (optional)" value={dwTolls} onChangeText={setDwTolls} keyboardType="decimal-pad" placeholder="0" />
+              <Input label="Extras (optional)" value={dwExtras} onChangeText={setDwExtras} keyboardType="decimal-pad" placeholder="0" />
               <Input label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Flexible on time, can chip in for gas" multiline />
             </Card>
 
             <View className="gap-3">
               <Text variant="label">Invite friends (optional)</Text>
-              <Text variant="muted">Selected friends will be added to the ride automatically.</Text>
+              <Text variant="muted">They'll get an invitation they can accept or decline.</Text>
               {!friends || friends.length === 0 ? (
                 <Text variant="muted">You don't have any friends yet.</Text>
               ) : (
@@ -236,6 +271,27 @@ export default function NewRidePost() {
                 })
               )}
             </View>
+
+            {dwPreview ? (
+              <>
+                <Divider />
+                <Card className="gap-2">
+                  <Text variant="label">Estimated cost each</Text>
+                  <Text variant="muted">
+                    Based on {ESTIMATED_MPG} mpg (approx) and {invited.size + 1} people going.
+                    Actual MPG is set when a driver joins.
+                  </Text>
+                  <View className="flex-row justify-between">
+                    <Text variant="muted">Total</Text>
+                    <Text variant="body">${dwPreview.totalCost}</Text>
+                  </View>
+                  <View className="flex-row justify-between">
+                    <Text variant="muted">Per person</Text>
+                    <Text variant="title">~${dwPreview.perPassenger}</Text>
+                  </View>
+                </Card>
+              </>
+            ) : null}
           </>
         )}
 

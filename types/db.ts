@@ -89,8 +89,13 @@ export type RidePost = {
   created_at: string;
 };
 
+export type RidePostInterestRole = 'passenger' | 'driver';
+export type RidePostInterestStatus = 'pending' | 'accepted';
+
 export type RidePostInterest = {
   post_id: string;
   user_id: string;
+  role: RidePostInterestRole;
+  status: RidePostInterestStatus;
   created_at: string;
 };
