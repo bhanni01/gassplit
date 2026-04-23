@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Screen, Text, Button, Card, Divider } from '@/components/ui';
@@ -258,6 +259,29 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
   );
 }
 
+type RidesFilter = 'all' | 'open' | 'confirmed';
+
+function FilterChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6}>
+      <Text
+        variant={active ? 'body' : 'muted'}
+        className={active ? 'font-semibold' : ''}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export default function RidesScreen() {
   const { data: rides, isLoading } = useRides();
   const { data: myShares } = useMyParticipations();
@@ -267,9 +291,17 @@ export default function RidesScreen() {
   const userId = useSession((s) => s.user?.id);
   const router = useRouter();
 
+  const [filter, setFilter] = useState<RidesFilter>('all');
+
   const friendOpenPosts = (posts ?? []).filter((p) => p.creator_id !== userId);
   const myOpenPosts = (posts ?? []).filter((p) => p.creator_id === userId);
-  const hasYourContent = (rides && rides.length > 0) || myOpenPosts.length > 0;
+  const confirmedRides = rides ?? [];
+
+  const showOpen = filter === 'all' || filter === 'open';
+  const showConfirmed = filter === 'all' || filter === 'confirmed';
+
+  const hasOpen = friendOpenPosts.length > 0 || myOpenPosts.length > 0;
+  const hasConfirmed = confirmedRides.length > 0;
 
   return (
     <Screen padded={false}>
@@ -277,7 +309,7 @@ export default function RidesScreen() {
         <Text variant="display">Rides</Text>
       </View>
 
-      <View className="px-6 flex-row gap-2 pb-4">
+      <View className="px-6 flex-row gap-2 pb-3">
         <View className="flex-1">
           <Button label="Create" onPress={() => router.push('/ride/new')} />
         </View>
@@ -287,6 +319,12 @@ export default function RidesScreen() {
         <View className="flex-1">
           <Button label="Post open" variant="secondary" onPress={() => router.push('/ride-post/new')} />
         </View>
+      </View>
+
+      <View className="px-6 pb-3 flex-row gap-6">
+        <FilterChip label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
+        <FilterChip label="Open" active={filter === 'open'} onPress={() => setFilter('open')} />
+        <FilterChip label="Confirmed" active={filter === 'confirmed'} onPress={() => setFilter('confirmed')} />
       </View>
 
       <Divider />
@@ -306,10 +344,24 @@ export default function RidesScreen() {
           </>
         ) : null}
 
-        {friendOpenPosts.length > 0 ? (
+        {showOpen && myOpenPosts.length > 0 ? (
           <>
             <View className="px-6 pt-4 pb-1">
-              <Text variant="label">Open rides</Text>
+              <Text variant="label">Your open posts</Text>
+            </View>
+            <View className="px-6 py-3 gap-2">
+              {myOpenPosts.map((p) => (
+                <OpenPostCard key={p.id} post={p} amCreator={true} amJoined={false} />
+              ))}
+            </View>
+            <Divider />
+          </>
+        ) : null}
+
+        {showOpen && friendOpenPosts.length > 0 ? (
+          <>
+            <View className="px-6 pt-4 pb-1">
+              <Text variant="label">Open rides from friends</Text>
             </View>
             <View className="px-6 py-3 gap-2">
               {friendOpenPosts.map((p) => (
@@ -325,54 +377,60 @@ export default function RidesScreen() {
           </>
         ) : null}
 
-        <View className="px-6 pt-4 pb-1">
-          <Text variant="label">Your rides</Text>
-        </View>
+        {showConfirmed ? (
+          <>
+            <View className="px-6 pt-4 pb-1">
+              <Text variant="label">Your confirmed rides</Text>
+            </View>
+            {isLoading ? (
+              <View className="px-6 py-4"><Text variant="muted">Loading…</Text></View>
+            ) : !hasConfirmed ? (
+              <View className="px-6 py-4">
+                <Text variant="muted">No confirmed rides yet.</Text>
+              </View>
+            ) : (
+              <View className="px-6 py-3 gap-2">
+                {confirmedRides.map((item) => {
+                  const amDriver = item.driver_id === userId;
+                  const myShare = myShares?.[item.id];
+                  const amount = amDriver ? Number(item.total_cost) : (myShare ?? 0);
+                  const amountLabel = amDriver ? 'Total' : 'You owe';
+                  return (
+                    <Link key={item.id} href={{ pathname: '/ride/[id]', params: { id: item.id } }} asChild>
+                      <Pressable>
+                        <Card className="gap-2">
+                          <View className="flex-row items-center justify-between">
+                            <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
+                            <Text variant="muted">{item.ride_code}</Text>
+                          </View>
+                          <Text variant="title">
+                            {item.origin_label ? `${item.origin_label} → ` : ''}{item.dest_label}
+                          </Text>
+                          <Text variant="muted">{formatDateTime(item.scheduled_for)}</Text>
+                          <View className="flex-row items-center justify-between">
+                            <Text variant="muted">
+                              {Number(item.distance_mi).toFixed(1)} mi · {Number(item.mpg_snapshot).toFixed(0)} mpg
+                            </Text>
+                            <View className="items-end">
+                              <Text variant="muted" className="text-xs">{amountLabel}</Text>
+                              <Text variant="body">${Math.ceil(amount)}</Text>
+                            </View>
+                          </View>
+                        </Card>
+                      </Pressable>
+                    </Link>
+                  );
+                })}
+              </View>
+            )}
+          </>
+        ) : null}
 
-        {isLoading ? (
-          <View className="px-6 py-4"><Text variant="muted">Loading…</Text></View>
-        ) : !hasYourContent ? (
-          <View className="px-6 py-4 gap-2">
-            <Text variant="muted">No rides yet. Create one, post an open ride, or join with a code.</Text>
+        {filter === 'open' && !hasOpen ? (
+          <View className="px-6 py-8">
+            <Text variant="muted">No open rides right now. Post one or ask a friend to drive.</Text>
           </View>
-        ) : (
-          <View className="px-6 py-3 gap-2">
-            {myOpenPosts.map((p) => (
-              <OpenPostCard key={p.id} post={p} amCreator={true} amJoined={false} />
-            ))}
-            {(rides ?? []).map((item) => {
-              const amDriver = item.driver_id === userId;
-              const myShare = myShares?.[item.id];
-              const amount = amDriver ? Number(item.total_cost) : (myShare ?? 0);
-              const amountLabel = amDriver ? 'Total' : 'You owe';
-              return (
-                <Link key={item.id} href={{ pathname: '/ride/[id]', params: { id: item.id } }} asChild>
-                  <Pressable>
-                    <Card className="gap-2">
-                      <View className="flex-row items-center justify-between">
-                        <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
-                        <Text variant="muted">{item.ride_code}</Text>
-                      </View>
-                      <Text variant="title">
-                        {item.origin_label ? `${item.origin_label} → ` : ''}{item.dest_label}
-                      </Text>
-                      <Text variant="muted">{formatDateTime(item.scheduled_for)}</Text>
-                      <View className="flex-row items-center justify-between">
-                        <Text variant="muted">
-                          {Number(item.distance_mi).toFixed(1)} mi · {Number(item.mpg_snapshot).toFixed(0)} mpg
-                        </Text>
-                        <View className="items-end">
-                          <Text variant="muted" className="text-xs">{amountLabel}</Text>
-                          <Text variant="body">${Math.ceil(amount)}</Text>
-                        </View>
-                      </View>
-                    </Card>
-                  </Pressable>
-                </Link>
-              );
-            })}
-          </View>
-        )}
+        ) : null}
       </ScrollView>
     </Screen>
   );
