@@ -72,6 +72,7 @@ type ConfirmedRideRowProps = {
 function ConfirmedRideRow({ item, amDriver, myShare }: ConfirmedRideRowProps) {
   const amount = amDriver ? Number(item.total_cost) : (myShare ?? 0);
   const amountLabel = amDriver ? 'You collect' : 'You owe';
+  const amountColor = amDriver ? COLLECT_COLOR : OWE_COLOR;
   const tolls = Number(item.tolls_amount ?? 0);
   const extras = Number(item.extras_amount ?? 0);
   const breakdown = renderBreakdown(item.distance_mi, item.mpg_snapshot, item.price_per_gal, tolls, extras);
@@ -94,7 +95,9 @@ function ConfirmedRideRow({ item, amDriver, myShare }: ConfirmedRideRowProps) {
             </Text>
             <View className="items-end">
               <Text variant="muted" className="text-xs">{amountLabel}</Text>
-              <Text variant="body">${Math.ceil(amount)}</Text>
+              <Text style={{ color: amountColor, fontWeight: '700' }}>
+                ${Math.ceil(amount)}
+              </Text>
             </View>
           </View>
           {breakdown ? <Text variant="muted" className="text-xs">{breakdown}</Text> : null}
@@ -156,6 +159,13 @@ function OpenPostCard({ post: p, amCreator, amJoined, myRole }: OpenPostCardProp
         ? 'Cost each'
         : 'If you join';
   const amountValue = amDriver ? collecting : costEach;
+  const amountColor = amDriver
+    ? COLLECT_COLOR
+    : amJoined
+      ? OWE_COLOR
+      : !isDriverMode || seatsLeft > 0
+        ? ACCENT
+        : undefined;
 
   const badgeVariant: BadgeVariant = !isMember
     ? 'open'
@@ -195,7 +205,12 @@ function OpenPostCard({ post: p, amCreator, amJoined, myRole }: OpenPostCardProp
             {amountValue !== null ? (
               <View className="items-end">
                 <Text variant="muted" className="text-xs">{amountLabel}</Text>
-                <Text variant="body">${amountValue}</Text>
+                <Text
+                  style={amountColor ? { color: amountColor, fontWeight: '700' } : undefined}
+                  variant={amountColor ? undefined : 'body'}
+                >
+                  ${amountValue}
+                </Text>
               </View>
             ) : null}
           </View>
@@ -351,6 +366,8 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
 type RidesFilter = 'all' | 'open' | 'confirmed';
 
 const ACCENT = '#60B0F0';
+const COLLECT_COLOR = '#9B9E39'; // olive — money coming in
+const OWE_COLOR = '#EF0802'; // red — money going out
 
 function FilterChip({
   label,

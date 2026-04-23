@@ -1,6 +1,10 @@
 import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Screen, Text, Card, Divider, Header, Button } from '@/components/ui';
+import { Screen, Text, Card, Divider, Header, Button, Badge, Avatar, type BadgeVariant } from '@/components/ui';
+
+const ACCENT = '#60B0F0';
+const COLLECT_COLOR = '#9B9E39';
+const OWE_COLOR = '#EF0802';
 import {
   useRidePost,
   useRidePostInterests,
@@ -182,10 +186,20 @@ export default function RidePostDetail() {
     ]);
   }
 
-  const topLabel = isDriverMode ? 'Open ride' : 'Looking for driver';
   const byLine = isDriverMode
     ? `driver ${amCreator ? 'you' : (post.creator.display_name ?? post.creator.friend_code)}`
     : `posted by ${amCreator ? 'you' : (post.creator.display_name ?? post.creator.friend_code)}`;
+
+  const hasDriver = isDriverMode || drivers.length > 0;
+  const topBadge: BadgeVariant = amDriver
+    ? 'driver'
+    : amPassenger
+      ? 'passenger'
+      : amInvited
+        ? 'pending'
+        : hasDriver
+          ? 'open'
+          : 'planning';
 
   const showCostCard = (post.distance_mi !== null && post.distance_mi !== undefined)
     || post.price_per_gal !== null;
@@ -194,7 +208,7 @@ export default function RidePostDetail() {
     <Screen scroll header={<Header variant="back" />}>
       <View className="gap-6">
         <View className="gap-2">
-          <Text variant="label">{topLabel}</Text>
+          <Badge variant={topBadge} />
           <Text variant="display">
             {post.origin_label ? `${post.origin_label} → ` : ''}{post.dest_label}
           </Text>
@@ -259,36 +273,44 @@ export default function RidePostDetail() {
             {!amCreator && !amJoined && !amInvited && costForMe ? (
               <>
                 <Divider />
-                <View className="flex-row justify-between">
+                <View className="flex-row items-center justify-between">
                   <Text variant="label">Your cost if you join</Text>
-                  <Text variant="title">${costForMe.perPassenger}</Text>
+                  <Text variant="title" style={{ color: ACCENT }}>
+                    ${costForMe.perPassenger}
+                  </Text>
                 </View>
               </>
             ) : null}
             {amInvited && costForMe ? (
               <>
                 <Divider />
-                <View className="flex-row justify-between">
+                <View className="flex-row items-center justify-between">
                   <Text variant="label">Your share if you accept</Text>
-                  <Text variant="title">${costForMe.perPassenger}</Text>
+                  <Text variant="title" style={{ color: ACCENT }}>
+                    ${costForMe.perPassenger}
+                  </Text>
                 </View>
               </>
             ) : null}
             {amPassenger && costForMe ? (
               <>
                 <Divider />
-                <View className="flex-row justify-between">
+                <View className="flex-row items-center justify-between">
                   <Text variant="label">You owe</Text>
-                  <Text variant="title">${costForMe.perPassenger}</Text>
+                  <Text variant="title" style={{ color: OWE_COLOR }}>
+                    ${costForMe.perPassenger}
+                  </Text>
                 </View>
               </>
             ) : null}
             {amDriver && currentCostPerRider ? (
               <>
                 <Divider />
-                <View className="flex-row justify-between">
+                <View className="flex-row items-center justify-between">
                   <Text variant="label">You collect</Text>
-                  <Text variant="title">${currentCostPerRider.perPassenger * passengers.length}</Text>
+                  <Text variant="title" style={{ color: COLLECT_COLOR }}>
+                    ${currentCostPerRider.perPassenger * passengers.length}
+                  </Text>
                 </View>
                 {fullCostPerRider && passengers.length < maxSeats ? (
                   <View className="flex-row justify-between">
@@ -315,9 +337,13 @@ export default function RidePostDetail() {
           <View className="gap-3">
             <Text variant="label">Drivers ({drivers.length})</Text>
             {drivers.map((i) => (
-              <Card key={i.user_id} className="flex-row items-center justify-between">
-                <Text variant="body">{i.user.display_name ?? i.user.friend_code}</Text>
-                <Text variant="muted">driving</Text>
+              <Card key={i.user_id} className="flex-row items-center gap-3">
+                <Avatar url={i.user.avatar_url} name={i.user.display_name} seed={i.user_id} size={40} />
+                <View className="flex-1">
+                  <Text variant="body">{i.user.display_name ?? 'Driver'}</Text>
+                  <Text variant="muted">@{i.user.friend_code}</Text>
+                </View>
+                <Badge variant="driver" />
               </Card>
             ))}
           </View>
@@ -329,9 +355,13 @@ export default function RidePostDetail() {
             <Text variant="muted">No one is going yet.</Text>
           ) : (
             passengers.map((i) => (
-              <Card key={i.user_id} className="flex-row items-center justify-between">
-                <Text variant="body">{i.user.display_name ?? i.user.friend_code}</Text>
-                <Text variant="muted">{i.user.friend_code}</Text>
+              <Card key={i.user_id} className="flex-row items-center gap-3">
+                <Avatar url={i.user.avatar_url} name={i.user.display_name} seed={i.user_id} size={40} />
+                <View className="flex-1">
+                  <Text variant="body">{i.user.display_name ?? 'Passenger'}</Text>
+                  <Text variant="muted">@{i.user.friend_code}</Text>
+                </View>
+                <Badge variant="passenger" />
               </Card>
             ))
           )}

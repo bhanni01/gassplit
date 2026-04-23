@@ -1,8 +1,11 @@
 import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Screen, Text, Card, Divider, Header, Button } from '@/components/ui';
+import { Screen, Text, Card, Divider, Header, Button, Badge, Avatar } from '@/components/ui';
 import { useRide, useRideParticipants, useDeleteRide } from '@/hooks/useRides';
 import { useSession } from '@/stores/session';
+
+const COLLECT_COLOR = '#9B9E39'; // olive — money in
+const OWE_COLOR = '#EF0802'; // red — money out
 
 function formatDateTime(iso: string): string {
   try {
@@ -34,6 +37,7 @@ export default function RideDetail() {
   }
 
   const amDriver = ride.driver_id === userId;
+  const mine = !amDriver ? participants?.find((p) => p.passenger_id === userId) : undefined;
 
   function handleEdit() {
     router.push({ pathname: '/ride/edit/[id]', params: { id } });
@@ -61,7 +65,7 @@ export default function RideDetail() {
     <Screen scroll header={<Header variant="back" />}>
       <View className="gap-6">
         <View className="gap-2">
-          <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
+          <Badge variant={amDriver ? 'driver' : 'passenger'} />
           <Text variant="display">
             {ride.origin_label ? `${ride.origin_label} → ` : ''}{ride.dest_label}
           </Text>
@@ -98,16 +102,21 @@ export default function RideDetail() {
             <Text variant="label">Total</Text>
             <Text variant="title">${Math.ceil(Number(ride.total_cost))}</Text>
           </View>
-          {!amDriver ? (() => {
-            const mine = participants?.find((p) => p.passenger_id === userId);
-            if (!mine) return null;
-            return (
-              <View className="flex-row justify-between">
-                <Text variant="label">You owe</Text>
-                <Text variant="title">${Math.ceil(Number(mine.share_amount))}</Text>
-              </View>
-            );
-          })() : null}
+          {amDriver ? (
+            <View className="flex-row items-center justify-between">
+              <Text variant="label">You collect</Text>
+              <Text variant="title" style={{ color: COLLECT_COLOR }}>
+                ${Math.ceil(Number(ride.total_cost))}
+              </Text>
+            </View>
+          ) : mine ? (
+            <View className="flex-row items-center justify-between">
+              <Text variant="label">You owe</Text>
+              <Text variant="title" style={{ color: OWE_COLOR }}>
+                ${Math.ceil(Number(mine.share_amount))}
+              </Text>
+            </View>
+          ) : null}
         </Card>
 
         <View className="gap-3">
@@ -116,9 +125,20 @@ export default function RideDetail() {
             <Text variant="muted">No passengers yet.</Text>
           ) : (
             participants.map((p) => (
-              <Card key={p.passenger_id} className="flex-row items-center justify-between">
-                <Text variant="body">{p.passenger.display_name ?? p.passenger.friend_code}</Text>
-                <Text variant="body">${Math.ceil(Number(p.share_amount))}</Text>
+              <Card key={p.passenger_id} className="flex-row items-center gap-3">
+                <Avatar
+                  url={null}
+                  name={p.passenger.display_name}
+                  seed={p.passenger.id}
+                  size={40}
+                />
+                <View className="flex-1">
+                  <Text variant="body">{p.passenger.display_name ?? 'Passenger'}</Text>
+                  <Text variant="muted">@{p.passenger.friend_code}</Text>
+                </View>
+                <Text style={{ color: OWE_COLOR, fontWeight: '700' }}>
+                  ${Math.ceil(Number(p.share_amount))}
+                </Text>
               </Card>
             ))
           )}
