@@ -1,6 +1,13 @@
 import { View, Text as RNText } from 'react-native';
 
-export type BadgeVariant = 'pending' | 'planning' | 'open' | 'driving' | 'riding';
+export type BadgeVariant =
+  | 'pending'
+  | 'planning'
+  | 'open'
+  | 'driving'
+  | 'riding'
+  | 'driver'
+  | 'passenger';
 
 const BADGE: Record<BadgeVariant, { bg: string; fg: string; label: string }> = {
   pending: { bg: '#EF0802', fg: '#ffffff', label: 'PENDING' },
@@ -8,6 +15,8 @@ const BADGE: Record<BadgeVariant, { bg: string; fg: string; label: string }> = {
   open: { bg: '#3B5970', fg: '#ffffff', label: 'OPEN' },
   driving: { bg: '#60B0F0', fg: '#0a0a0a', label: 'DRIVING' },
   riding: { bg: '#9B9E39', fg: '#ffffff', label: 'RIDING' },
+  driver: { bg: '#60B0F0', fg: '#0a0a0a', label: 'DRIVER' },
+  passenger: { bg: '#9B9E39', fg: '#ffffff', label: 'PASSENGER' },
 };
 
 export function Badge({ variant }: { variant: BadgeVariant }) {

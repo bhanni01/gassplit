@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen, Text, Input, Button, Card, Divider } from '@/components/ui';
+import { Screen, Text, Input, Button, Card, Divider, Badge, Avatar } from '@/components/ui';
 import {
   useFriends,
   useFriendRequests,
@@ -59,8 +59,18 @@ export default function FriendsScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View className="px-6 pb-4 gap-3">
           <Card className="gap-3">
-            <Text variant="label">Your code</Text>
-            <Text variant="title">{profile?.friend_code ?? '—'}</Text>
+            <View className="flex-row items-center gap-3">
+              <Avatar
+                url={profile?.avatar_url}
+                name={profile?.display_name}
+                seed={profile?.id}
+                size={56}
+              />
+              <View className="flex-1">
+                <Text variant="label">Your code</Text>
+                <Text variant="title">{profile?.friend_code ?? '—'}</Text>
+              </View>
+            </View>
             <Button label="Share my code" variant="secondary" onPress={handleShare} />
           </Card>
 
@@ -86,9 +96,13 @@ export default function FriendsScreen() {
             <View className="px-6 py-3 gap-2">
               {incoming.map((req) => (
                 <Card key={req.id} className="gap-3">
-                  <View>
-                    <Text variant="body">{req.from.display_name ?? 'Friend'}</Text>
-                    <Text variant="muted">{req.from.friend_code}</Text>
+                  <View className="flex-row items-center gap-3">
+                    <Avatar url={req.from.avatar_url} name={req.from.display_name} seed={req.from.id} size={44} />
+                    <View className="flex-1">
+                      <Text variant="body">{req.from.display_name ?? 'Friend'}</Text>
+                      <Text variant="muted">{req.from.friend_code}</Text>
+                    </View>
+                    <Badge variant="pending" />
                   </View>
                   <View className="flex-row gap-2">
                     <View className="flex-1">
@@ -112,12 +126,13 @@ export default function FriendsScreen() {
             </View>
             <View className="px-6 py-3 gap-2">
               {outgoing.map((req) => (
-                <Card key={req.id} className="flex-row items-center justify-between">
-                  <View>
+                <Card key={req.id} className="flex-row items-center gap-3">
+                  <Avatar url={req.to.avatar_url} name={req.to.display_name} seed={req.to.id} size={44} />
+                  <View className="flex-1">
                     <Text variant="body">{req.to.display_name ?? 'Friend'}</Text>
                     <Text variant="muted">{req.to.friend_code}</Text>
                   </View>
-                  <Text variant="muted">pending</Text>
+                  <Badge variant="pending" />
                 </Card>
               ))}
             </View>
@@ -148,7 +163,7 @@ export default function FriendsScreen() {
               {drivers.length > 0 ? (
                 <>
                   <Divider />
-                  <View className="px-6 pt-4">
+                  <View className="px-6 pt-4 flex-row items-center gap-2">
                     <Text variant="label">Drivers ({drivers.length})</Text>
                   </View>
                   <View className="px-6 py-3 gap-2">
@@ -159,13 +174,14 @@ export default function FriendsScreen() {
                           router.push({ pathname: '/ride-post/ask-friend/[id]', params: { id: f.id } })
                         }
                       >
-                        <Card className="flex-row items-center justify-between">
-                          <View>
+                        <Card className="flex-row items-center gap-3">
+                          <Avatar url={f.avatar_url} name={f.display_name} seed={f.id} size={44} />
+                          <View className="flex-1">
                             <Text variant="body">{f.display_name ?? 'Friend'}</Text>
                             <Text variant="muted">{f.friend_code}</Text>
                           </View>
-                          <View className="items-end">
-                            <Text variant="label">Driver</Text>
+                          <View className="items-end gap-1">
+                            <Badge variant="driver" />
                             <Text variant="muted" className="text-xs">Tap to ask</Text>
                           </View>
                         </Card>
@@ -183,12 +199,13 @@ export default function FriendsScreen() {
                   </View>
                   <View className="px-6 py-3 gap-2">
                     {passengers.map((f) => (
-                      <Card key={f.id} className="flex-row items-center justify-between">
-                        <View>
+                      <Card key={f.id} className="flex-row items-center gap-3">
+                        <Avatar url={f.avatar_url} name={f.display_name} seed={f.id} size={44} />
+                        <View className="flex-1">
                           <Text variant="body">{f.display_name ?? 'Friend'}</Text>
                           <Text variant="muted">{f.friend_code}</Text>
                         </View>
-                        <Text variant="label">Passenger</Text>
+                        <Badge variant="passenger" />
                       </Card>
                     ))}
                   </View>

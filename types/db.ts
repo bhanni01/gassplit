@@ -5,6 +5,7 @@ export type Profile = {
   display_name: string | null;
   friend_code: string;
   expo_push_token: string | null;
+  avatar_url: string | null;
   created_at: string;
 };
 

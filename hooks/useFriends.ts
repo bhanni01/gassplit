@@ -22,8 +22,8 @@ export function useFriends() {
 }
 
 export type FriendRequestWithProfiles = FriendRequest & {
-  from: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
-  to: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+  from: Pick<Profile, 'id' | 'display_name' | 'friend_code' | 'avatar_url'>;
+  to: Pick<Profile, 'id' | 'display_name' | 'friend_code' | 'avatar_url'>;
 };
 
 export function useFriendRequests() {
@@ -34,7 +34,7 @@ export function useFriendRequests() {
     queryFn: async (): Promise<FriendRequestWithProfiles[]> => {
       const { data, error } = await supabase
         .from('friend_requests')
-        .select('*, from:from_user_id(id, display_name, friend_code), to:to_user_id(id, display_name, friend_code)')
+        .select('*, from:from_user_id(id, display_name, friend_code, avatar_url), to:to_user_id(id, display_name, friend_code, avatar_url)')
         .eq('status', 'pending')
         .order('created_at', { ascending: false });
       if (error) throw error;

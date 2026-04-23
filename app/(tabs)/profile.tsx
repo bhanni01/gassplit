@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Screen, Text, Input, Button, Card, Divider } from '@/components/ui';
+import { Screen, Text, Input, Button, Card, Divider, Avatar } from '@/components/ui';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useSession } from '@/stores/session';
+import { pickAndUploadAvatar } from '@/lib/avatar';
 
 export default function ProfileScreen() {
   const { data: profile } = useProfile();
   const { data: vehicles } = useVehicles();
   const updateProfile = useUpdateProfile();
   const signOut = useSession((s) => s.signOut);
+  const userId = useSession((s) => s.user?.id);
   const router = useRouter();
 
   const [name, setName] = useState('');
   const [editing, setEditing] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   useEffect(() => {
     if (!editing) setName(profile?.display_name ?? '');
@@ -25,6 +28,22 @@ export default function ProfileScreen() {
     setEditing(false);
   }
 
+  async function handleChangePhoto() {
+    if (!userId) return;
+    setUploadingPhoto(true);
+    try {
+      const url = await pickAndUploadAvatar(userId);
+      if (url) {
+        await updateProfile.mutateAsync({ avatar_url: url });
+      }
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Could not upload photo';
+      if (!/denied|cancel/i.test(msg)) Alert.alert('Photo upload failed', msg);
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
   return (
     <Screen padded={false}>
       <View className="px-6 pt-4 pb-3">
@@ -32,6 +51,24 @@ export default function ProfileScreen() {
       </View>
 
       <View className="px-6 pb-4 gap-3">
+        <Card className="gap-3 items-center">
+          <Pressable onPress={handleChangePhoto} disabled={uploadingPhoto}>
+            <Avatar
+              url={profile?.avatar_url}
+              name={profile?.display_name}
+              seed={profile?.id}
+              size={96}
+            />
+          </Pressable>
+          <Pressable onPress={handleChangePhoto} disabled={uploadingPhoto}>
+            <Text variant="muted" className="text-center">
+              {uploadingPhoto
+                ? 'Uploading…'
+                : profile?.avatar_url ? 'Change photo' : 'Add photo'}
+            </Text>
+          </Pressable>
+        </Card>
+
         <Card className="gap-3">
           <Text variant="label">Name</Text>
           {editing ? (

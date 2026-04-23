@@ -25,7 +25,7 @@ export function useUpdateProfile() {
   const user = useSession((s) => s.user);
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: Partial<Pick<Profile, 'display_name' | 'expo_push_token'>>) => {
+    mutationFn: async (patch: Partial<Pick<Profile, 'display_name' | 'expo_push_token' | 'avatar_url'>>) => {
       if (!user?.id) throw new Error('not authenticated');
       const { error } = await supabase.from('profiles').update(patch).eq('id', user.id);
       if (error) throw error;
