@@ -76,7 +76,7 @@ export default function RidePostChat() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-paper dark:bg-ink" edges={['top', 'left', 'right']}>
+    <SafeAreaView className="flex-1 bg-paper dark:bg-ink" edges={['top', 'left', 'right', 'bottom']}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
