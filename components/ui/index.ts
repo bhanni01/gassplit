@@ -9,3 +9,4 @@ export { DateTimeField } from './datetime-field';
 export { Badge, type BadgeVariant } from './badge';
 export { Avatar } from './avatar';
 export { ArcHeader } from './arc-header';
+export { AvatarStack } from './avatar-stack';

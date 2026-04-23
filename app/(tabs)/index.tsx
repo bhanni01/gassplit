@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Screen, Text, Button, Card, Divider, Badge, type BadgeVariant } from '@/components/ui';
+import { Screen, Text, Button, Card, Divider, Badge, AvatarStack, type BadgeVariant } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
 import {
   useRidePosts,
@@ -64,6 +64,8 @@ type ConfirmedRideRowProps = {
     total_cost: number;
     tolls_amount: number;
     extras_amount: number;
+    driver: { id: string; display_name: string | null; avatar_url: string | null };
+    passengers: { id: string; display_name: string | null; avatar_url: string | null }[];
   };
   amDriver: boolean;
   myShare: number | undefined;
@@ -77,18 +79,29 @@ function ConfirmedRideRow({ item, amDriver, myShare }: ConfirmedRideRowProps) {
   const extras = Number(item.extras_amount ?? 0);
   const breakdown = renderBreakdown(item.distance_mi, item.mpg_snapshot, item.price_per_gal, tolls, extras);
 
+  const people = [
+    { id: item.driver.id, name: item.driver.display_name, avatarUrl: item.driver.avatar_url },
+    ...item.passengers.map((p) => ({
+      id: p.id,
+      name: p.display_name,
+      avatarUrl: p.avatar_url,
+    })),
+  ];
+
   return (
     <Link href={{ pathname: '/ride/[id]', params: { id: item.id } }} asChild>
       <Pressable>
         <Card className="gap-2">
           <View className="flex-row items-center justify-between">
             <Badge variant={amDriver ? 'driver' : 'passenger'} />
-            <Text variant="muted">{item.ride_code}</Text>
+            <AvatarStack items={people} size={26} />
           </View>
           <Text variant="title">
             {item.origin_label ? `${item.origin_label} → ` : ''}{item.dest_label}
           </Text>
-          <Text variant="muted">{formatDateTime(item.scheduled_for)}</Text>
+          <Text variant="muted">
+            {formatDateTime(item.scheduled_for)} · driver {item.driver.display_name ?? 'friend'}
+          </Text>
           <View className="flex-row items-center justify-between">
             <Text variant="muted">
               {Number(item.distance_mi).toFixed(1)} mi · {Number(item.mpg_snapshot).toFixed(0)} mpg
@@ -177,20 +190,31 @@ function OpenPostCard({ post: p, amCreator, amJoined, myRole }: OpenPostCardProp
 
   const breakdown = renderBreakdown(p.distance_mi, p.mpg, p.price_per_gal, tolls, extras);
 
+  // Avatars of everyone going. For passengers_wanted posts, the creator IS
+  // the driver and isn't in interests — add them at the front of the stack.
+  const people = isDriverMode
+    ? [
+        { id: p.creator.id, name: p.creator.display_name, avatarUrl: p.creator.avatar_url },
+        ...(p.going ?? []).map((u) => ({ id: u.id, name: u.display_name, avatarUrl: u.avatar_url })),
+      ]
+    : (p.going ?? []).map((u) => ({ id: u.id, name: u.display_name, avatarUrl: u.avatar_url }));
+
+  const byLine = amCreator
+    ? 'posted by you'
+    : `posted by ${p.creator.display_name ?? p.creator.friend_code}`;
+
   return (
     <Link href={{ pathname: '/ride-post/[id]', params: { id: p.id } }} asChild>
       <Pressable>
         <Card className="gap-2">
           <View className="flex-row items-center justify-between">
             <Badge variant={badgeVariant} />
-            <Text variant="muted">
-              {amCreator ? (isDriverMode ? 'driver' : 'you') : (p.creator.display_name ?? p.creator.friend_code)}
-            </Text>
+            <AvatarStack items={people} size={26} />
           </View>
           <Text variant="title">
             {p.origin_label ? `${p.origin_label} → ` : ''}{p.dest_label}
           </Text>
-          <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
+          <Text variant="muted">{formatDateTime(p.scheduled_for)} · {byLine}</Text>
           <View className="flex-row items-center justify-between">
             {isDriverMode ? (
               <Text variant="muted">

@@ -3,7 +3,12 @@ import { supabase } from '@/lib/supabase';
 import { useSession } from '@/stores/session';
 import type { Ride, RideParticipant, Profile } from '@/types/db';
 
-export type RideWithDriver = Ride & { driver: Pick<Profile, 'id' | 'display_name' | 'friend_code'> };
+export type RidePeekUser = Pick<Profile, 'id' | 'display_name' | 'avatar_url'>;
+
+export type RideWithDriver = Ride & {
+  driver: Pick<Profile, 'id' | 'display_name' | 'friend_code' | 'avatar_url'>;
+  passengers: RidePeekUser[];
+};
 
 export function useRides() {
   const user = useSession((s) => s.user);
@@ -13,10 +18,20 @@ export function useRides() {
     queryFn: async (): Promise<RideWithDriver[]> => {
       const { data, error } = await supabase
         .from('rides')
-        .select('*, driver:driver_id(id, display_name, friend_code)')
+        .select(
+          '*, driver:driver_id(id, display_name, friend_code, avatar_url), participants:ride_participants(passenger:passenger_id(id, display_name, avatar_url))',
+        )
         .order('scheduled_for', { ascending: false });
       if (error) throw error;
-      return (data ?? []) as RideWithDriver[];
+      return ((data ?? []) as unknown as (Ride & {
+        driver: Pick<Profile, 'id' | 'display_name' | 'friend_code' | 'avatar_url'>;
+        participants: { passenger: RidePeekUser }[];
+      })[]).map((r) => ({
+        ...r,
+        passengers: (r.participants ?? [])
+          .map((p) => p.passenger)
+          .filter((p): p is RidePeekUser => !!p),
+      }));
     },
   });
 }
