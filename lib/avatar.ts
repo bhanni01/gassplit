@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { supabase } from './supabase';
 
@@ -38,7 +38,10 @@ export async function pickAndUploadAvatar(userId: string): Promise<string | null
     contentType: 'image/jpeg',
     upsert: true,
   });
-  if (error) throw error;
+  if (error) {
+    console.warn('[avatar] supabase upload failed', error);
+    throw new Error(error.message || 'upload failed');
+  }
 
   const { data } = supabase.storage.from('avatars').getPublicUrl(path);
   // Append a cache buster so clients re-fetch after re-uploads.
