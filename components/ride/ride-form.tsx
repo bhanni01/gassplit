@@ -199,9 +199,11 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
               <Text variant="muted">Total</Text>
               <Text variant="body">${preview.totalCost}</Text>
             </View>
-            <View className="flex-row justify-between">
+            <View className="flex-row items-center justify-between">
               <Text variant="muted">Per passenger</Text>
-              <Text variant="title">${preview.perPassenger}</Text>
+              <Text variant="title" style={{ color: ACCENT }}>
+                ${preview.perPassenger}
+              </Text>
             </View>
           </>
         ) : (

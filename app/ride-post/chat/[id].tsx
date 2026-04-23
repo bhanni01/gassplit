@@ -22,6 +22,12 @@ import {
 import { useSession } from '@/stores/session';
 
 const ACCENT = '#60B0F0';
+const MINE_BUBBLE = '#9B9E39'; // olive — your voice
+const THEIR_BUBBLE = '#3B5970'; // slate — their voice
+const BANNER_BG = '#3B5970';
+const COUNTDOWN_COLOR = '#E8F000'; // yellow — time-sensitive
+const READ_COLOR = '#9B9E39'; // olive — positive ack
+const MEMBERS_COLOR = '#703A38'; // brown — secondary nav
 
 function formatTime(iso: string): string {
   try {

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Screen, Text, Button, Card, Divider, Badge, AvatarStack, type BadgeVariant } from '@/components/ui';
+import { Ionicons } from '@expo/vector-icons';
+import { Screen, Text, Card, Divider, Badge, AvatarStack, type BadgeVariant } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
 import {
   useRidePosts,
@@ -393,6 +394,37 @@ const ACCENT = '#60B0F0';
 const COLLECT_COLOR = '#9B9E39'; // olive — money coming in
 const OWE_COLOR = '#EF0802'; // red — money going out
 
+function ActionTile({
+  icon,
+  label,
+  hint,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  hint?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable onPress={onPress} className="flex-1 active:opacity-70">
+      <View
+        style={{ borderColor: '#d9d6d0' }}
+        className="h-20 rounded-2xl border items-center justify-center gap-0.5"
+      >
+        <Ionicons name={icon} size={22} color={ACCENT} />
+        <Text style={{ color: ACCENT }} className="text-sm font-semibold">
+          {label}
+        </Text>
+        {hint ? (
+          <Text variant="muted" className="text-[10px]">
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 function FilterChip({
   label,
   active,
@@ -469,15 +501,24 @@ export default function RidesScreen() {
       </View>
 
       <View className="px-6 flex-row gap-2 pb-3">
-        <View className="flex-1">
-          <Button label="Create" onPress={() => router.push('/ride/new')} />
-        </View>
-        <View className="flex-1">
-          <Button label="Join" variant="secondary" onPress={() => router.push('/ride/join')} />
-        </View>
-        <View className="flex-1">
-          <Button label="Post open" variant="secondary" onPress={() => router.push('/ride-post/new')} />
-        </View>
+        <ActionTile
+          icon="receipt-outline"
+          label="Split"
+          hint="With friends"
+          onPress={() => router.push('/ride/new')}
+        />
+        <ActionTile
+          icon="megaphone-outline"
+          label="Post"
+          hint="Open ride"
+          onPress={() => router.push('/ride-post/new')}
+        />
+        <ActionTile
+          icon="enter-outline"
+          label="Join"
+          hint="Code / QR"
+          onPress={() => router.push('/ride/join')}
+        />
       </View>
 
       <View className="px-6 pb-3 flex-row gap-6">
