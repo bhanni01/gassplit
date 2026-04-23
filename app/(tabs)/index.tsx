@@ -490,75 +490,71 @@ export default function RidesScreen() {
           </>
         ) : null}
 
-        {showConfirmed ? (
+        {showConfirmed && isLoading ? (
+          <View className="px-6 py-4"><Text variant="muted">Loading…</Text></View>
+        ) : null}
+
+        {showConfirmed && hasDriverRides ? (
           <>
             <View className="px-6 pt-4 pb-1">
-              <Text variant="label">Your confirmed rides</Text>
+              <Text variant="label">Your rides as driver</Text>
             </View>
-            {isLoading ? (
-              <View className="px-6 py-4"><Text variant="muted">Loading…</Text></View>
-            ) : !hasConfirmed ? (
-              <View className="px-6 py-4">
-                <Text variant="muted">No confirmed rides yet.</Text>
-              </View>
-            ) : (
-              <>
-                {hasDriverRides ? (
-                  <>
-                    <View className="px-6 pt-2 pb-1">
-                      <Text variant="muted" className="text-xs uppercase tracking-wider">As driver</Text>
-                    </View>
-                    <View className="px-6 py-2 gap-2">
-                      {confirmedPostsAsDriver.map((p) => (
-                        <OpenPostCard
-                          key={p.id}
-                          post={p}
-                          amCreator={p.creator_id === userId}
-                          amJoined={myInterests?.[p.id]?.status === 'accepted'}
-                          myRole={myInterests?.[p.id]?.role}
-                        />
-                      ))}
-                      {confirmedRidesAsDriver.map((item) => (
-                        <ConfirmedRideRow
-                          key={item.id}
-                          item={item}
-                          amDriver={true}
-                          myShare={myShares?.[item.id]}
-                        />
-                      ))}
-                    </View>
-                  </>
-                ) : null}
-
-                {hasPassengerRides ? (
-                  <>
-                    <View className="px-6 pt-2 pb-1">
-                      <Text variant="muted" className="text-xs uppercase tracking-wider">As passenger</Text>
-                    </View>
-                    <View className="px-6 py-2 gap-2">
-                      {confirmedPostsAsPassenger.map((p) => (
-                        <OpenPostCard
-                          key={p.id}
-                          post={p}
-                          amCreator={p.creator_id === userId}
-                          amJoined={myInterests?.[p.id]?.status === 'accepted'}
-                          myRole={myInterests?.[p.id]?.role}
-                        />
-                      ))}
-                      {confirmedRidesAsPassenger.map((item) => (
-                        <ConfirmedRideRow
-                          key={item.id}
-                          item={item}
-                          amDriver={false}
-                          myShare={myShares?.[item.id]}
-                        />
-                      ))}
-                    </View>
-                  </>
-                ) : null}
-              </>
-            )}
+            <View className="px-6 py-3 gap-2">
+              {confirmedPostsAsDriver.map((p) => (
+                <OpenPostCard
+                  key={p.id}
+                  post={p}
+                  amCreator={p.creator_id === userId}
+                  amJoined={myInterests?.[p.id]?.status === 'accepted'}
+                  myRole={myInterests?.[p.id]?.role}
+                />
+              ))}
+              {confirmedRidesAsDriver.map((item) => (
+                <ConfirmedRideRow
+                  key={item.id}
+                  item={item}
+                  amDriver={true}
+                  myShare={myShares?.[item.id]}
+                />
+              ))}
+            </View>
+            <Divider />
           </>
+        ) : null}
+
+        {showConfirmed && hasPassengerRides ? (
+          <>
+            <View className="px-6 pt-4 pb-1">
+              <Text variant="label">Your rides as passenger</Text>
+            </View>
+            <View className="px-6 py-3 gap-2">
+              {confirmedPostsAsPassenger.map((p) => (
+                <OpenPostCard
+                  key={p.id}
+                  post={p}
+                  amCreator={p.creator_id === userId}
+                  amJoined={myInterests?.[p.id]?.status === 'accepted'}
+                  myRole={myInterests?.[p.id]?.role}
+                />
+              ))}
+              {confirmedRidesAsPassenger.map((item) => (
+                <ConfirmedRideRow
+                  key={item.id}
+                  item={item}
+                  amDriver={false}
+                  myShare={myShares?.[item.id]}
+                />
+              ))}
+            </View>
+            <Divider />
+          </>
+        ) : null}
+
+        {showConfirmed && !isLoading && !hasConfirmed ? (
+          <View className="px-6 pt-4 pb-8">
+            <Text variant="label">Your confirmed rides</Text>
+            <Text variant="muted" className="mt-2">No confirmed rides yet.</Text>
+          </View>
         ) : null}
 
         {filter === 'open' && !hasOpen ? (
