@@ -43,3 +43,18 @@ export function useSendRidePostMessage() {
     },
   });
 }
+
+export function useMarkMessagesRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (postId: string) => {
+      const { error } = await supabase.rpc('mark_ride_post_messages_read', {
+        p_post_id: postId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_d, postId) => {
+      qc.invalidateQueries({ queryKey: ['ride-post-messages', postId] });
+    },
+  });
+}

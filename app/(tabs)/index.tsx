@@ -81,7 +81,7 @@ function ConfirmedRideRow({ item, amDriver, myShare }: ConfirmedRideRowProps) {
       <Pressable>
         <Card className="gap-2">
           <View className="flex-row items-center justify-between">
-            <Badge variant={amDriver ? 'driving' : 'riding'} />
+            <Badge variant={amDriver ? 'driver' : 'passenger'} />
             <Text variant="muted">{item.ride_code}</Text>
           </View>
           <Text variant="title">
@@ -162,8 +162,8 @@ function OpenPostCard({ post: p, amCreator, amJoined, myRole }: OpenPostCardProp
     : !isSettled
       ? 'planning'
       : amDriver
-        ? 'driving'
-        : 'riding';
+        ? 'driver'
+        : 'passenger';
 
   const breakdown = renderBreakdown(p.distance_mi, p.mpg, p.price_per_gal, tolls, extras);
 

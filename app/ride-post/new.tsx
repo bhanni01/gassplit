@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Screen, Text, Input, Button, Card, Header, DateTimeField, Divider } from '@/components/ui';
 import { useCreateRidePost, useCreateDriverWantedPost } from '@/hooks/useRidePosts';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useFriends } from '@/hooks/useFriends';
 import { calculateRideCost } from '@/lib/cost';
 import type { RidePostKind } from '@/types/db';
+
+const ACCENT = '#60B0F0';
 
 export default function NewRidePost() {
   const createDriverMode = useCreateRidePost();
@@ -177,12 +180,15 @@ export default function NewRidePost() {
               {vehicles && vehicles.length > 0 ? (
                 vehicles.map((v) => (
                   <Pressable key={v.id} onPress={() => setVehicleId(v.id === vehicleId ? undefined : v.id)}>
-                    <Card className={`flex-row items-center justify-between ${v.id === vehicleId ? 'border-ink dark:border-paper' : ''}`}>
+                    <Card
+                      style={v.id === vehicleId ? { borderColor: ACCENT, borderWidth: 2 } : undefined}
+                      className="flex-row items-center justify-between"
+                    >
                       <View>
                         <Text variant="body">{v.nickname ?? (`${v.year ?? ''} ${v.make ?? ''} ${v.model ?? ''}`.trim() || 'Vehicle')}</Text>
                         <Text variant="muted">{Number(v.mpg).toFixed(0)} mpg</Text>
                       </View>
-                      {v.id === vehicleId ? <Text variant="body">✓</Text> : null}
+                      {v.id === vehicleId ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : null}
                     </Card>
                   </Pressable>
                 ))
@@ -242,9 +248,12 @@ export default function NewRidePost() {
                   const on = invited.has(f.id);
                   return (
                     <Pressable key={f.id} onPress={() => toggleInvite(f.id)}>
-                      <Card className={`flex-row items-center justify-between ${on ? 'border-ink dark:border-paper' : ''}`}>
-                        <Text variant="body">{f.display_name ?? f.friend_code}</Text>
-                        <Text variant="body">{on ? '✓' : ''}</Text>
+                      <Card
+                        style={on ? { borderColor: ACCENT, borderWidth: 2 } : undefined}
+                        className="flex-row items-center justify-between"
+                      >
+                        <Text variant="body">{f.display_name ?? `@${f.friend_code}`}</Text>
+                        {on ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : null}
                       </Card>
                     </Pressable>
                   );

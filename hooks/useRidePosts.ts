@@ -10,7 +10,7 @@ import type {
 } from '@/types/db';
 
 export type RidePostWithCreator = RidePost & {
-  creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+  creator: Pick<Profile, 'id' | 'display_name' | 'friend_code' | 'avatar_url'>;
   joined_count: number; // accepted passengers (excludes driver role)
   has_driver: boolean;
 };
@@ -24,12 +24,12 @@ export function useRidePosts() {
     queryFn: async (): Promise<RidePostWithCreator[]> => {
       const { data, error } = await supabase
         .from('ride_posts')
-        .select('*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(user_id, status, role)')
+        .select('*, creator:creator_id(id, display_name, friend_code, avatar_url), interests:ride_post_interests(user_id, status, role)')
         .eq('status', 'open')
         .order('scheduled_for', { ascending: true });
       if (error) throw error;
       return ((data ?? []) as unknown as (RidePost & {
-        creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+        creator: Pick<Profile, 'id' | 'display_name' | 'friend_code' | 'avatar_url'>;
         interests: { user_id: string; status: RidePostInterestStatus; role: RidePostInterestRole }[];
       })[]).map((p) => ({
         ...p,
@@ -53,7 +53,7 @@ export function useRidePost(id: string | undefined) {
       if (!id) return null;
       const { data, error } = await supabase
         .from('ride_posts')
-        .select('*, creator:creator_id(id, display_name, friend_code)')
+        .select('*, creator:creator_id(id, display_name, friend_code, avatar_url)')
         .eq('id', id)
         .single();
       if (error) throw error;
@@ -68,7 +68,7 @@ export type RidePostInterestRow = {
   role: RidePostInterestRole;
   status: RidePostInterestStatus;
   created_at: string;
-  user: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+  user: Pick<Profile, 'id' | 'display_name' | 'friend_code' | 'avatar_url'>;
 };
 
 export function useRidePostInterests(postId: string | undefined) {
@@ -80,7 +80,7 @@ export function useRidePostInterests(postId: string | undefined) {
       if (!postId) return [];
       const { data, error } = await supabase
         .from('ride_post_interests')
-        .select('*, user:user_id(id, display_name, friend_code)')
+        .select('*, user:user_id(id, display_name, friend_code, avatar_url)')
         .eq('post_id', postId);
       if (error) throw error;
       return (data ?? []) as unknown as RidePostInterestRow[];
@@ -134,14 +134,14 @@ export function useMyInvitations() {
       if (!user?.id) return [];
       const { data, error } = await supabase
         .from('ride_post_interests')
-        .select('role, post:post_id(*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(status, role))')
+        .select('role, post:post_id(*, creator:creator_id(id, display_name, friend_code, avatar_url), interests:ride_post_interests(status, role))')
         .eq('user_id', user.id)
         .eq('status', 'pending');
       if (error) throw error;
       return ((data ?? []) as unknown as {
         role: RidePostInterestRole;
         post: RidePost & {
-          creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
+          creator: Pick<Profile, 'id' | 'display_name' | 'friend_code' | 'avatar_url'>;
           interests: { status: RidePostInterestStatus; role: RidePostInterestRole }[];
         };
       }[])

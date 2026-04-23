@@ -1,6 +1,9 @@
 import { useMemo, useState, useEffect } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Text, Input, Button, Card, Divider, DateTimeField } from '@/components/ui';
+
+const ACCENT = '#60B0F0';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useFriends } from '@/hooks/useFriends';
 import { calculateRideCost } from '@/lib/cost';
@@ -128,12 +131,15 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
         {vehicles && vehicles.length > 0 ? (
           vehicles.map((v) => (
             <Pressable key={v.id} onPress={() => setVehicleId(v.id === vehicleId ? undefined : v.id)}>
-              <Card className={`flex-row items-center justify-between ${v.id === vehicleId ? 'border-ink dark:border-paper' : ''}`}>
+              <Card
+                style={v.id === vehicleId ? { borderColor: ACCENT, borderWidth: 2 } : undefined}
+                className="flex-row items-center justify-between"
+              >
                 <View>
                   <Text variant="body">{v.nickname ?? (`${v.year ?? ''} ${v.make ?? ''} ${v.model ?? ''}`.trim() || 'Vehicle')}</Text>
                   <Text variant="muted">{Number(v.mpg).toFixed(0)} mpg</Text>
                 </View>
-                {v.id === vehicleId ? <Text variant="body">✓</Text> : null}
+                {v.id === vehicleId ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : null}
               </Card>
             </Pressable>
           ))
@@ -165,9 +171,12 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
               const on = selected.has(item.id);
               return (
                 <Pressable onPress={() => toggle(item.id)}>
-                  <Card className={`flex-row items-center justify-between ${on ? 'border-ink dark:border-paper' : ''}`}>
-                    <Text variant="body">{item.display_name ?? item.friend_code}</Text>
-                    <Text variant="body">{on ? '✓' : ''}</Text>
+                  <Card
+                    style={on ? { borderColor: ACCENT, borderWidth: 2 } : undefined}
+                    className="flex-row items-center justify-between"
+                  >
+                    <Text variant="body">{item.display_name ?? `@${item.friend_code}`}</Text>
+                    {on ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : null}
                   </Card>
                 </Pressable>
               );

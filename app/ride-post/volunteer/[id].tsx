@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Screen, Text, Input, Button, Card, Header } from '@/components/ui';
 import { useVolunteerAsDriver, useRidePost, useRidePostInterests } from '@/hooks/useRidePosts';
 import { useVehicles } from '@/hooks/useVehicles';
+
+const ACCENT = '#60B0F0';
 
 function errMsg(e: unknown): string {
   if (e instanceof Error) return e.message;
@@ -77,12 +80,15 @@ export default function VolunteerAsDriver() {
           {vehicles && vehicles.length > 0 ? (
             vehicles.map((v) => (
               <Pressable key={v.id} onPress={() => setVehicleId(v.id === vehicleId ? undefined : v.id)}>
-                <Card className={`flex-row items-center justify-between ${v.id === vehicleId ? 'border-ink dark:border-paper' : ''}`}>
+                <Card
+                  style={v.id === vehicleId ? { borderColor: ACCENT, borderWidth: 2 } : undefined}
+                  className="flex-row items-center justify-between"
+                >
                   <View>
                     <Text variant="body">{v.nickname ?? (`${v.year ?? ''} ${v.make ?? ''} ${v.model ?? ''}`.trim() || 'Vehicle')}</Text>
                     <Text variant="muted">{Number(v.mpg).toFixed(0)} mpg</Text>
                   </View>
-                  {v.id === vehicleId ? <Text variant="body">✓</Text> : null}
+                  {v.id === vehicleId ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : null}
                 </Card>
               </Pressable>
             ))

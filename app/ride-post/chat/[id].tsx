@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -9,12 +9,19 @@ import {
   useColorScheme,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, Header } from '@/components/ui';
-import { useRidePost } from '@/hooks/useRidePosts';
-import { useRidePostMessages, useSendRidePostMessage, type RidePostMessageRow } from '@/hooks/useRidePostChat';
+import { useRidePost, useRidePostInterests } from '@/hooks/useRidePosts';
+import {
+  useRidePostMessages,
+  useSendRidePostMessage,
+  useMarkMessagesRead,
+  type RidePostMessageRow,
+} from '@/hooks/useRidePostChat';
 import { useSession } from '@/stores/session';
+
+const ACCENT = '#60B0F0';
 
 function formatTime(iso: string): string {
   try {
@@ -24,23 +31,75 @@ function formatTime(iso: string): string {
   }
 }
 
-function MessageRow({ m, mine }: { m: RidePostMessageRow; mine: boolean }) {
+function formatRideDateTime(iso: string): { date: string; time: string } {
+  try {
+    const d = new Date(iso);
+    return {
+      date: d.toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+      }),
+      time: d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+    };
+  } catch {
+    return { date: '', time: '' };
+  }
+}
+
+function relativeTime(iso: string): string {
+  try {
+    const target = new Date(iso).getTime();
+    const now = Date.now();
+    const diffMin = Math.round((target - now) / 60000);
+    if (Math.abs(diffMin) < 1) return 'now';
+    const absMin = Math.abs(diffMin);
+    if (absMin < 60) return diffMin > 0 ? `in ${absMin} min` : `${absMin} min ago`;
+    const hours = Math.round(absMin / 60);
+    if (absMin < 60 * 24) return diffMin > 0 ? `in ${hours}h` : `${hours}h ago`;
+    const days = Math.round(hours / 24);
+    return diffMin > 0 ? `in ${days} day${days === 1 ? '' : 's'}` : `${days} day${days === 1 ? '' : 's'} ago`;
+  } catch {
+    return '';
+  }
+}
+
+type MineBubbleProps = { m: RidePostMessageRow; showReceipt: boolean; readByOthers: boolean };
+
+function MessageRow({
+  m,
+  mine,
+  showReceipt,
+  readByOthers,
+}: {
+  m: RidePostMessageRow;
+  mine: boolean;
+} & Partial<MineBubbleProps>) {
   const senderName = m.sender.display_name ?? m.sender.friend_code;
   return (
     <View className={`px-6 py-1 ${mine ? 'items-end' : 'items-start'}`}>
       {!mine ? <Text variant="label" className="mb-1">{senderName}</Text> : null}
       <View
-        className={`max-w-[80%] rounded-2xl px-4 py-2 ${
-          mine
-            ? 'bg-ink dark:bg-paper'
-            : 'bg-transparent border border-line dark:border-[#262626]'
+        style={{
+          maxWidth: '80%',
+          backgroundColor: mine ? ACCENT : 'transparent',
+        }}
+        className={`rounded-2xl px-4 py-2 ${
+          mine ? '' : 'border border-line dark:border-[#262626]'
         }`}
       >
-        <Text className={mine ? 'text-paper dark:text-ink' : 'text-ink dark:text-paper'}>
+        <Text className={mine ? 'text-ink' : 'text-ink dark:text-paper'}>
           {m.content}
         </Text>
       </View>
-      <Text variant="muted" className="text-xs mt-1">{formatTime(m.created_at)}</Text>
+      <View className="flex-row items-center gap-2 mt-1">
+        <Text variant="muted" className="text-xs">{formatTime(m.created_at)}</Text>
+        {mine && showReceipt ? (
+          <Text variant="muted" className="text-xs">
+            · {readByOthers ? 'Read' : 'Delivered'}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -48,20 +107,52 @@ function MessageRow({ m, mine }: { m: RidePostMessageRow; mine: boolean }) {
 export default function RidePostChat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: post } = useRidePost(id);
+  const { data: interests } = useRidePostInterests(id);
   const { data: messages } = useRidePostMessages(id);
   const send = useSendRidePostMessage();
+  const markRead = useMarkMessagesRead();
   const userId = useSession((s) => s.user?.id);
   const scheme = useColorScheme();
-  const tint = scheme === 'dark' ? '#fafafa' : '#0a0a0a';
 
   const [draft, setDraft] = useState('');
   const listRef = useRef<FlatList<RidePostMessageRow>>(null);
+
+  // Index of the most recent message sent by me — only that one gets a receipt
+  const lastMineIdx = useMemo(() => {
+    if (!messages || !userId) return -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].sender_id === userId) return i;
+    }
+    return -1;
+  }, [messages, userId]);
+
+  // Member count excluding me — used to decide "Read" vs "Delivered"
+  const otherMemberCount = useMemo(() => {
+    if (!post || !interests) return 0;
+    const ids = new Set<string>();
+    if (post.kind === 'passengers_wanted') ids.add(post.creator_id);
+    for (const i of interests) if (i.status === 'accepted') ids.add(i.user_id);
+    if (userId) ids.delete(userId);
+    return ids.size;
+  }, [post, interests, userId]);
 
   useEffect(() => {
     if (messages && messages.length > 0) {
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
     }
   }, [messages?.length]);
+
+  // Mark any unread messages from others as read whenever the list updates
+  useEffect(() => {
+    if (!messages || !userId || !id) return;
+    const hasUnreadFromOthers = messages.some(
+      (m) => m.sender_id !== userId && !(m.read_by ?? []).includes(userId),
+    );
+    if (hasUnreadFromOthers) {
+      markRead.mutate(id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, userId, id]);
 
   async function handleSend() {
     const trimmed = draft.trim();
@@ -70,10 +161,12 @@ export default function RidePostChat() {
     try {
       await send.mutateAsync({ postId: id, content: trimmed });
     } catch {
-      // silently swallow; a retry on next send attempt is fine
       setDraft(trimmed);
     }
   }
+
+  const ride = post ? formatRideDateTime(post.scheduled_for) : null;
+  const relWhen = post ? relativeTime(post.scheduled_for) : '';
 
   return (
     <SafeAreaView className="flex-1 bg-paper dark:bg-ink" edges={['top', 'left', 'right', 'bottom']}>
@@ -82,20 +175,63 @@ export default function RidePostChat() {
         className="flex-1"
         keyboardVerticalOffset={0}
       >
-        <Header variant="back" />
-        <View className="px-6 pb-3">
-          <Text variant="label">Chat</Text>
-          <Text variant="title">
-            {post ? `${post.origin_label ? post.origin_label + ' → ' : ''}${post.dest_label}` : '…'}
-          </Text>
+        {/* Header row */}
+        <View className="flex-row items-center justify-between">
+          <Header variant="back" />
+          <Pressable
+            onPress={() => router.push({ pathname: '/ride-post/members/[id]', params: { id } })}
+            hitSlop={8}
+            className="pr-4 h-12 flex-row items-center gap-1 active:opacity-70"
+            accessibilityLabel="See members"
+          >
+            <Ionicons name="people-outline" size={22} color={ACCENT} />
+            <Text style={{ color: ACCENT }} className="font-semibold">
+              Members
+            </Text>
+          </Pressable>
         </View>
+
+        {/* Ride info banner */}
+        {post ? (
+          <View className="px-6 pb-3">
+            <View
+              style={{ backgroundColor: '#3B5970' }}
+              className="rounded-2xl p-4 gap-1"
+            >
+              <Text style={{ color: '#EEEBE6', opacity: 0.75, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>
+                DEPARTURE
+              </Text>
+              <Text style={{ color: '#EEEBE6', fontSize: 22, fontWeight: '700' }}>
+                {ride?.date} · {ride?.time}
+              </Text>
+              <View className="flex-row items-center justify-between">
+                <Text style={{ color: '#EEEBE6', opacity: 0.85 }}>
+                  {post.origin_label ? `${post.origin_label} → ` : ''}{post.dest_label}
+                </Text>
+                {relWhen ? (
+                  <Text style={{ color: ACCENT, fontSize: 12, fontWeight: '700' }}>
+                    {relWhen}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         <FlatList
           ref={listRef}
           data={messages ?? []}
           keyExtractor={(m) => m.id}
           contentContainerStyle={{ paddingVertical: 8 }}
-          renderItem={({ item }) => <MessageRow m={item} mine={item.sender_id === userId} />}
+          renderItem={({ item, index }) => {
+            const mine = item.sender_id === userId;
+            const showReceipt = mine && index === lastMineIdx;
+            const readers = (item.read_by ?? []).filter((id) => id !== userId);
+            const readByOthers = otherMemberCount > 0 && readers.length > 0;
+            return (
+              <MessageRow m={item} mine={mine} showReceipt={showReceipt} readByOthers={readByOthers} />
+            );
+          }}
           ItemSeparatorComponent={() => <View className="h-1" />}
           ListEmptyComponent={
             <View className="px-6 py-8">
@@ -117,11 +253,12 @@ export default function RidePostChat() {
           <Pressable
             onPress={handleSend}
             disabled={!draft.trim() || send.isPending}
-            className={`h-10 w-10 rounded-full items-center justify-center bg-ink dark:bg-paper ${!draft.trim() || send.isPending ? 'opacity-40' : ''}`}
+            style={{ backgroundColor: ACCENT }}
+            className={`h-10 w-10 rounded-full items-center justify-center ${!draft.trim() || send.isPending ? 'opacity-40' : ''}`}
             accessibilityLabel="Send message"
             accessibilityRole="button"
           >
-            <Ionicons name="arrow-up" size={20} color={scheme === 'dark' ? '#0a0a0a' : '#fafafa'} />
+            <Ionicons name="arrow-up" size={20} color="#0a0a0a" />
           </Pressable>
         </View>
       </KeyboardAvoidingView>

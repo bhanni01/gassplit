@@ -98,6 +98,7 @@ export type RidePostMessage = {
   post_id: string;
   sender_id: string;
   content: string;
+  read_by: string[];
   created_at: string;
 };
 
