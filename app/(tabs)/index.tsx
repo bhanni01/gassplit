@@ -63,14 +63,18 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
     p.joined_count, amJoined, amCreator, extrasTotal,
   );
   const collecting = amCreator && isDriverMode && costEach !== null ? costEach * p.joined_count : null;
-  const amountLabel = amCreator
+  const creatorIsDriver = amCreator && isDriverMode;
+  const creatorIsPassenger = amCreator && !isDriverMode; // driver_wanted: creator rides as passenger
+  const amountLabel = creatorIsDriver
     ? 'You collect'
-    : amJoined
+    : creatorIsPassenger
       ? 'You owe'
-      : isDriverMode && seatsLeft === 0
-        ? 'Cost each'
-        : 'If you join';
-  const amountValue = amCreator && isDriverMode ? collecting : costEach;
+      : amJoined
+        ? 'You owe'
+        : isDriverMode && seatsLeft === 0
+          ? 'Cost each'
+          : 'If you join';
+  const amountValue = creatorIsDriver ? collecting : costEach;
 
   const topLabel = isDriverMode
     ? (amCreator ? 'Open ride (yours)' : 'Open ride')

@@ -28,6 +28,15 @@ function formatDateTime(iso: string): string {
   }
 }
 
+function errMsg(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (e && typeof e === 'object' && 'message' in e) {
+    const m = (e as { message: unknown }).message;
+    if (typeof m === 'string' && m.length > 0) return m;
+  }
+  return 'Unknown error';
+}
+
 function tryCost(
   distance: number | null,
   mpg: number | null,
@@ -75,7 +84,6 @@ export default function RidePostDetail() {
   const amInvited = myStatus === 'pending';
   const accepted = (interests ?? []).filter((i) => i.status === 'accepted');
   const pending = (interests ?? []).filter((i) => i.status === 'pending');
-  const joinedCount = accepted.length;
   const passengers = accepted.filter((i) => i.role === 'passenger');
   const drivers = accepted.filter((i) => i.role === 'driver');
   const isDriverMode = post.kind === 'passengers_wanted';
@@ -89,27 +97,41 @@ export default function RidePostDetail() {
   const mpgForCost = post.mpg;
   const mpgKnown = mpgForCost !== null && mpgForCost !== undefined;
 
+  // Cost splits across passengers only — drivers don't pay.
+  const myRole = (interests ?? []).find((i) => i.user_id === userId)?.role;
+  const amPassenger = amJoined && myRole === 'passenger';
+  const amDriver = isDriverMode ? amCreator : myRole === 'driver';
+
   const costForMe = tryCost(
     post.distance_mi,
     mpgForCost,
     post.price_per_gal,
-    amJoined || amCreator ? Math.max(joinedCount, 1) : joinedCount + 1,
+    amPassenger ? Math.max(passengers.length, 1) : passengers.length + 1,
     extrasTotal,
   );
-  const currentCostPerRider = tryCost(post.distance_mi, mpgForCost, post.price_per_gal, Math.max(joinedCount, 1), extrasTotal);
+  const currentCostPerRider = tryCost(post.distance_mi, mpgForCost, post.price_per_gal, Math.max(passengers.length, 1), extrasTotal);
   const fullCostPerRider = isDriverMode && maxSeats > 0
     ? tryCost(post.distance_mi, mpgForCost, post.price_per_gal, maxSeats, extrasTotal)
     : null;
 
+  async function joinAsPassenger() {
+    try {
+      await join.mutateAsync({ postId: post!.id, role: 'passenger' });
+    } catch (e: unknown) {
+      Alert.alert('Could not join', errMsg(e));
+    }
+  }
+
   function handleJoin() {
-    if (isDriverMode) {
-      // passenger-mode post (creator drives) — only passenger role makes sense
-      join.mutate({ postId: post!.id, role: 'passenger' });
+    // If the post has a driver (or is driver-mode where the creator drives),
+    // the only available role is passenger — skip the alert.
+    if (isDriverMode || drivers.length > 0) {
+      joinAsPassenger();
       return;
     }
     Alert.alert('Join as…', 'Are you joining as a passenger or offering to drive?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Passenger', onPress: () => join.mutate({ postId: post!.id, role: 'passenger' }) },
+      { text: 'Passenger', onPress: joinAsPassenger },
       {
         text: "I'll drive",
         onPress: () => router.push({ pathname: '/ride-post/volunteer/[id]', params: { id: post!.id } }),
@@ -121,7 +143,7 @@ export default function RidePostDetail() {
     try {
       await leave.mutateAsync(post!.id);
     } catch (e: unknown) {
-      Alert.alert('Could not leave', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert('Could not leave', errMsg(e));
     }
   }
 
@@ -129,7 +151,7 @@ export default function RidePostDetail() {
     try {
       await accept.mutateAsync(post!.id);
     } catch (e: unknown) {
-      Alert.alert('Could not accept', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert('Could not accept', errMsg(e));
     }
   }
 
@@ -138,7 +160,7 @@ export default function RidePostDetail() {
       await decline.mutateAsync(post!.id);
       router.back();
     } catch (e: unknown) {
-      Alert.alert('Could not decline', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert('Could not decline', errMsg(e));
     }
   }
 
@@ -153,7 +175,7 @@ export default function RidePostDetail() {
             await cancel.mutateAsync(post!.id);
             router.back();
           } catch (e: unknown) {
-            Alert.alert('Could not cancel', e instanceof Error ? e.message : 'Unknown error');
+            Alert.alert('Could not cancel', errMsg(e));
           }
         },
       },
@@ -216,7 +238,7 @@ export default function RidePostDetail() {
             ) : (
               <View className="flex-row justify-between">
                 <Text variant="muted">Going</Text>
-                <Text variant="body">{joinedCount}</Text>
+                <Text variant="body">{passengers.length}</Text>
               </View>
             )}
             {currentCostPerRider ? (
@@ -252,7 +274,7 @@ export default function RidePostDetail() {
                 </View>
               </>
             ) : null}
-            {amJoined && costForMe ? (
+            {amPassenger && costForMe ? (
               <>
                 <Divider />
                 <View className="flex-row justify-between">
@@ -261,7 +283,7 @@ export default function RidePostDetail() {
                 </View>
               </>
             ) : null}
-            {amCreator && isDriverMode && currentCostPerRider ? (
+            {amDriver && currentCostPerRider ? (
               <>
                 <Divider />
                 <View className="flex-row justify-between">

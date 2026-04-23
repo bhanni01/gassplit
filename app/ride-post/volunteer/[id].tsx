@@ -2,14 +2,26 @@ import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, Text, Input, Button, Card, Header } from '@/components/ui';
-import { useVolunteerAsDriver, useRidePost } from '@/hooks/useRidePosts';
+import { useVolunteerAsDriver, useRidePost, useRidePostInterests } from '@/hooks/useRidePosts';
 import { useVehicles } from '@/hooks/useVehicles';
+
+function errMsg(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (e && typeof e === 'object' && 'message' in e) {
+    const m = (e as { message: unknown }).message;
+    if (typeof m === 'string' && m.length > 0) return m;
+  }
+  return 'Unknown error';
+}
 
 export default function VolunteerAsDriver() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: post } = useRidePost(id);
+  const { data: interests } = useRidePostInterests(id);
   const { data: vehicles } = useVehicles();
   const volunteer = useVolunteerAsDriver();
+
+  const hasDriver = (interests ?? []).some((i) => i.role === 'driver' && i.status === 'accepted');
 
   const [vehicleId, setVehicleId] = useState<string | undefined>();
   const [customMpg, setCustomMpg] = useState('');
@@ -19,9 +31,13 @@ export default function VolunteerAsDriver() {
   const mpgEffective = vehicle ? vehicle.mpg : Number(customMpg);
   const seats = Number(maxSeats);
 
-  const canSubmit = Number.isFinite(mpgEffective) && mpgEffective > 0;
+  const canSubmit = !hasDriver && Number.isFinite(mpgEffective) && mpgEffective > 0;
 
   async function handleSubmit() {
+    if (hasDriver) {
+      Alert.alert('Already has a driver', 'Someone has already volunteered for this ride.');
+      return;
+    }
     if (!canSubmit) {
       Alert.alert('Enter MPG', 'Pick a saved vehicle or enter MPG manually.');
       return;
@@ -34,7 +50,7 @@ export default function VolunteerAsDriver() {
       });
       router.back();
     } catch (e: unknown) {
-      Alert.alert('Could not volunteer', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert('Could not volunteer', errMsg(e));
     }
   }
 
@@ -49,6 +65,11 @@ export default function VolunteerAsDriver() {
           <Text variant="muted">
             Your vehicle's MPG sets the cost for everyone. Seat count is optional (defaults to however many can fit).
           </Text>
+          {hasDriver ? (
+            <Text variant="muted" className="text-red-500">
+              Someone has already volunteered for this ride.
+            </Text>
+          ) : null}
         </View>
 
         <View className="gap-3">

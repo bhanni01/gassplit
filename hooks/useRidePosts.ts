@@ -11,7 +11,8 @@ import type {
 
 export type RidePostWithCreator = RidePost & {
   creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
-  joined_count: number;
+  joined_count: number; // accepted passengers (excludes driver role)
+  has_driver: boolean;
 };
 
 export function useRidePosts() {
@@ -23,16 +24,21 @@ export function useRidePosts() {
     queryFn: async (): Promise<RidePostWithCreator[]> => {
       const { data, error } = await supabase
         .from('ride_posts')
-        .select('*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(user_id, status)')
+        .select('*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(user_id, status, role)')
         .eq('status', 'open')
         .order('scheduled_for', { ascending: true });
       if (error) throw error;
       return ((data ?? []) as unknown as (RidePost & {
         creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
-        interests: { user_id: string; status: RidePostInterestStatus }[];
+        interests: { user_id: string; status: RidePostInterestStatus; role: RidePostInterestRole }[];
       })[]).map((p) => ({
         ...p,
-        joined_count: (p.interests ?? []).filter((i) => i.status === 'accepted').length,
+        joined_count: (p.interests ?? []).filter(
+          (i) => i.status === 'accepted' && i.role === 'passenger',
+        ).length,
+        has_driver: (p.interests ?? []).some(
+          (i) => i.status === 'accepted' && i.role === 'driver',
+        ),
       }));
     },
   });
