@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Text, Button, Card, Divider, Badge, ArcHeader, type BadgeVariant } from '@/components/ui';
+import { Screen, Text, Button, Card, Divider, Badge, type BadgeVariant } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
 import {
   useRidePosts,
@@ -350,6 +350,8 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
 
 type RidesFilter = 'all' | 'open' | 'confirmed';
 
+const ACCENT = '#60B0F0';
+
 function FilterChip({
   label,
   active,
@@ -363,6 +365,7 @@ function FilterChip({
     <Pressable onPress={onPress} hitSlop={6}>
       <Text
         variant={active ? 'body' : 'muted'}
+        style={active ? { color: ACCENT } : undefined}
         className={active ? 'font-semibold' : ''}
       >
         {label}
@@ -419,10 +422,12 @@ export default function RidesScreen() {
   const hasConfirmed = hasDriverRides || hasPassengerRides;
 
   return (
-    <View className="flex-1 bg-paper dark:bg-ink">
-      <ArcHeader title="Rides" />
+    <Screen padded={false}>
+      <View className="px-6 pt-4 pb-3">
+        <Text variant="display">Rides</Text>
+      </View>
 
-      <View className="px-6 flex-row gap-2 pb-3 pt-2">
+      <View className="px-6 flex-row gap-2 pb-3">
         <View className="flex-1">
           <Button label="Create" onPress={() => router.push('/ride/new')} />
         </View>
@@ -570,6 +575,6 @@ export default function RidesScreen() {
           </View>
         ) : null}
       </ScrollView>
-    </View>
+    </Screen>
   );
 }

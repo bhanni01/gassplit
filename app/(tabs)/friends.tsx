@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, View, useColorScheme } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Text, Input, Button, Card, Divider, Badge, Avatar, ArcHeader } from '@/components/ui';
+import { Screen, Text, Input, Button, Card, Divider, Badge, Avatar } from '@/components/ui';
 import {
   useFriends,
   useFriendRequests,
@@ -24,9 +24,8 @@ export default function FriendsScreen() {
   const accept = useAcceptFriendRequest();
   const reject = useRejectFriendRequest();
   const router = useRouter();
-  const scheme = useColorScheme();
   const [code, setCode] = useState('');
-  const iconColor = scheme === 'dark' ? '#fafafa' : '#0a0a0a';
+  const ACCENT = '#60B0F0';
 
   const incoming = (requests ?? []).filter((r) => r.to_user_id === userId);
   const outgoing = (requests ?? []).filter((r) => r.from_user_id === userId);
@@ -54,11 +53,13 @@ export default function FriendsScreen() {
   }
 
   return (
-    <View className="flex-1 bg-paper dark:bg-ink">
-      <ArcHeader title="Friends" />
+    <Screen padded={false}>
+      <View className="px-6 pt-4 pb-3">
+        <Text variant="display">Friends</Text>
+      </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        <View className="px-6 pb-4 gap-3 pt-2">
+        <View className="px-6 pb-4 gap-3">
           <Card className="gap-3">
             <View className="flex-row items-center gap-3">
               <Avatar
@@ -69,7 +70,7 @@ export default function FriendsScreen() {
               />
               <View className="flex-1">
                 <Text variant="label">Your code</Text>
-                <Text variant="title">{profile?.friend_code ?? '—'}</Text>
+                <Text variant="title">@{profile?.friend_code ?? '—'}</Text>
               </View>
               <Pressable
                 onPress={() => router.push('/qr/share')}
@@ -85,7 +86,7 @@ export default function FriendsScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="qr-code-outline" size={22} color={iconColor} />
+                <Ionicons name="qr-code-outline" size={22} color={ACCENT} />
               </Pressable>
             </View>
             <Button label="Share my code" variant="secondary" onPress={handleShare} />
@@ -113,7 +114,7 @@ export default function FriendsScreen() {
               onPress={() => router.push('/qr/scan')}
               className="h-14 rounded-2xl border border-line dark:border-[#262626] flex-row items-center justify-center gap-2 active:opacity-70"
             >
-              <Ionicons name="scan-outline" size={20} color={iconColor} />
+              <Ionicons name="scan-outline" size={20} color={ACCENT} />
               <Text variant="body" className="font-medium">Scan QR code</Text>
             </Pressable>
           </Card>
@@ -132,7 +133,7 @@ export default function FriendsScreen() {
                     <Avatar url={req.from.avatar_url} name={req.from.display_name} seed={req.from.id} size={44} />
                     <View className="flex-1">
                       <Text variant="body">{req.from.display_name ?? 'Friend'}</Text>
-                      <Text variant="muted">{req.from.friend_code}</Text>
+                      <Text variant="muted">@{req.from.friend_code}</Text>
                     </View>
                     <Badge variant="pending" />
                   </View>
@@ -162,7 +163,7 @@ export default function FriendsScreen() {
                   <Avatar url={req.to.avatar_url} name={req.to.display_name} seed={req.to.id} size={44} />
                   <View className="flex-1">
                     <Text variant="body">{req.to.display_name ?? 'Friend'}</Text>
-                    <Text variant="muted">{req.to.friend_code}</Text>
+                    <Text variant="muted">@{req.to.friend_code}</Text>
                   </View>
                   <Badge variant="pending" />
                 </Card>
@@ -210,11 +211,13 @@ export default function FriendsScreen() {
                           <Avatar url={f.avatar_url} name={f.display_name} seed={f.id} size={44} />
                           <View className="flex-1">
                             <Text variant="body">{f.display_name ?? 'Friend'}</Text>
-                            <Text variant="muted">{f.friend_code}</Text>
+                            <Text variant="muted">@{f.friend_code}</Text>
                           </View>
                           <View className="items-end gap-1">
                             <Badge variant="driver" />
-                            <Text variant="muted" className="text-xs">Tap to ask</Text>
+                            <Text style={{ color: ACCENT, fontSize: 11, fontWeight: '600' }}>
+                              Tap to ask
+                            </Text>
                           </View>
                         </Card>
                       </Pressable>
@@ -235,7 +238,7 @@ export default function FriendsScreen() {
                         <Avatar url={f.avatar_url} name={f.display_name} seed={f.id} size={44} />
                         <View className="flex-1">
                           <Text variant="body">{f.display_name ?? 'Friend'}</Text>
-                          <Text variant="muted">{f.friend_code}</Text>
+                          <Text variant="muted">@{f.friend_code}</Text>
                         </View>
                         <Badge variant="passenger" />
                       </Card>
@@ -247,6 +250,6 @@ export default function FriendsScreen() {
           );
         })()}
       </ScrollView>
-    </View>
+    </Screen>
   );
 }
