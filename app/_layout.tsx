@@ -57,6 +57,8 @@ export default function RootLayout() {
           <Stack.Screen name="ride-post/request-driver/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="ride-post/chat/[id]" />
           <Stack.Screen name="ride-post/ask-friend/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="qr/share" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="qr/scan" options={{ presentation: 'modal' }} />
           <Stack.Screen name="vehicle/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="vehicle/[id]" />
         </Stack>

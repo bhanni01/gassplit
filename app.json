@@ -54,6 +54,12 @@
         {
           "photosPermission": "GasSplit needs access to your photos so you can set a profile picture."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "GasSplit needs camera access so you can scan friend QR codes."
+        }
       ]
     ],
     "experiments": {

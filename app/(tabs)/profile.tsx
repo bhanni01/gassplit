@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, View, useColorScheme } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 import { Text, Input, Button, Card, Avatar } from '@/components/ui';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { useVehicles } from '@/hooks/useVehicles';
@@ -111,35 +112,68 @@ export default function ProfileScreen() {
   }, [rides, myShares, userId]);
 
   const paperBg = scheme === 'dark' ? '#0a0a0a' : '#EEEBE6';
+  const insets = useSafeAreaInsets();
+  // Arc-shaped header: rectangle on top + bottom edge that dips in the middle.
+  // SVG path: M 0 0 L 100 0 L 100 Y_SIDES Q 50 Y_PEAK 0 Y_SIDES Z
+  // Y_SIDES = where the arc starts on the sides; Y_PEAK = where the middle dips.
+  const headerTopInset = insets.top;
+  const headerContentHeight = 92; // name block
+  const headerArcHeight = 52; // how deep the arc dips
+  const headerHeight = headerTopInset + headerContentHeight + headerArcHeight;
 
   return (
     <View style={{ flex: 1, backgroundColor: paperBg }}>
-      <SafeAreaView style={{ backgroundColor: HEADER_COLOR }} edges={['top']}>
-        <View
-          style={{
-            backgroundColor: HEADER_COLOR,
-            paddingHorizontal: 24,
-            paddingTop: 12,
-            paddingBottom: 60,
-            borderBottomLeftRadius: 36,
-            borderBottomRightRadius: 36,
-          }}
-        >
-          <Text style={{ color: '#EEEBE6', fontSize: 20, fontWeight: '700' }}>
-            {profile?.display_name ?? 'Profile'}
-          </Text>
-          <Text style={{ color: '#EEEBE6', opacity: 0.75 }}>
-            @{profile?.friend_code ?? '—'}
-          </Text>
-        </View>
-      </SafeAreaView>
-
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
-        {/* Floating avatar — overlaps header bottom */}
-        <View style={{ alignItems: 'center', marginTop: -48 }}>
+        {/* Arc header (inside ScrollView so avatar's negative margin overlaps cleanly) */}
+        <View style={{ height: headerHeight }}>
+          <Svg
+            width="100%"
+            height={headerHeight}
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            style={{ position: 'absolute', top: 0, left: 0 }}
+          >
+            <Path d="M 0 0 L 100 0 L 100 72 Q 50 108 0 72 Z" fill={HEADER_COLOR} />
+          </Svg>
+          <View
+            style={{
+              paddingTop: headerTopInset + 12,
+              paddingHorizontal: 24,
+            }}
+          >
+            <View className="flex-row items-start justify-between">
+              <View>
+                <Text style={{ color: '#EEEBE6', fontSize: 20, fontWeight: '700' }}>
+                  {profile?.display_name ?? 'Profile'}
+                </Text>
+                <Text style={{ color: '#EEEBE6', opacity: 0.75 }}>
+                  @{profile?.friend_code ?? '—'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => router.push('/qr/share')}
+                hitSlop={8}
+                style={{
+                  backgroundColor: 'rgba(238,235,230,0.15)',
+                  height: 36,
+                  width: 36,
+                  borderRadius: 18,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                accessibilityLabel="Show my QR code"
+              >
+                <Ionicons name="qr-code-outline" size={20} color="#EEEBE6" />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+
+        {/* Floating avatar — overlaps arc bottom */}
+        <View style={{ alignItems: 'center', marginTop: -56 }}>
           <Pressable
             onPress={handleChangePhoto}
             disabled={uploadingPhoto}
