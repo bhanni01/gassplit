@@ -115,6 +115,7 @@ export function useMyInterests() {
 export type MyInvitation = {
   post: RidePost & { creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'> };
   accepted_count: number;
+  role: RidePostInterestRole;
 };
 
 export function useMyInvitations() {
@@ -127,21 +128,56 @@ export function useMyInvitations() {
       if (!user?.id) return [];
       const { data, error } = await supabase
         .from('ride_post_interests')
-        .select('post:post_id(*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(status))')
+        .select('role, post:post_id(*, creator:creator_id(id, display_name, friend_code), interests:ride_post_interests(status, role))')
         .eq('user_id', user.id)
         .eq('status', 'pending');
       if (error) throw error;
       return ((data ?? []) as unknown as {
+        role: RidePostInterestRole;
         post: RidePost & {
           creator: Pick<Profile, 'id' | 'display_name' | 'friend_code'>;
-          interests: { status: RidePostInterestStatus }[];
+          interests: { status: RidePostInterestStatus; role: RidePostInterestRole }[];
         };
       }[])
         .filter((r) => r.post && r.post.status === 'open')
         .map((r) => ({
           post: r.post,
-          accepted_count: (r.post.interests ?? []).filter((i) => i.status === 'accepted').length,
+          role: r.role,
+          accepted_count: (r.post.interests ?? []).filter(
+            (i) => i.status === 'accepted' && i.role === 'passenger',
+          ).length,
         }));
+    },
+  });
+}
+
+export function useFriendsWithVehicles() {
+  const user = useSession((s) => s.user);
+  return useQuery({
+    queryKey: ['friends-with-vehicles', user?.id],
+    enabled: !!user?.id,
+    queryFn: async (): Promise<Set<string>> => {
+      const { data, error } = await supabase.rpc('friends_with_vehicles');
+      if (error) throw error;
+      return new Set(((data ?? []) as { user_id: string }[]).map((r) => r.user_id));
+    },
+  });
+}
+
+export function useSendDriveRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ postId, targetUserId }: { postId: string; targetUserId: string }) => {
+      const { error } = await supabase.rpc('send_drive_request', {
+        p_post_id: postId,
+        p_target_user_id: targetUserId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_d, { postId }) => {
+      qc.invalidateQueries({ queryKey: ['ride-post', postId] });
+      qc.invalidateQueries({ queryKey: ['ride-post-interests', postId] });
+      qc.invalidateQueries({ queryKey: ['ride-posts'] });
     },
   });
 }

@@ -120,11 +120,12 @@ function OpenPostCard({ post: p, amCreator, amJoined }: OpenPostCardProps) {
 }
 
 function InvitationCard({ invitation }: { invitation: MyInvitation }) {
+  const router = useRouter();
   const p = invitation.post;
+  const isDriveRequest = invitation.role === 'driver';
   const extrasTotal = Number(p.tolls_amount ?? 0) + Number(p.extras_amount ?? 0);
-  // You're being invited, so the count when you accept = accepted + 1 (you).
-  const passCount = invitation.accepted_count + 1;
-  const costEach = p.mpg && p.distance_mi && p.price_per_gal !== null
+  const passCount = invitation.accepted_count + (isDriveRequest ? 0 : 1); // driver accept adds 0 passengers
+  const costEach = !isDriveRequest && p.mpg && p.distance_mi && p.price_per_gal !== null
     ? (() => {
         try {
           return calculateRideCost({
@@ -143,12 +144,19 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
   const accept = useAcceptInvitation();
   const decline = useDeclineInvitation();
 
-  async function handleAccept() {
-    try {
-      await accept.mutateAsync(p.id);
-    } catch (e: unknown) {
-      Alert.alert('Could not accept', e instanceof Error ? e.message : 'Unknown error');
+  function handleAccept() {
+    if (isDriveRequest) {
+      // Driver invites accept via the volunteer flow (need MPG).
+      router.push({ pathname: '/ride-post/volunteer/[id]', params: { id: p.id } });
+      return;
     }
+    (async () => {
+      try {
+        await accept.mutateAsync(p.id);
+      } catch (e: unknown) {
+        Alert.alert('Could not accept', e instanceof Error ? e.message : 'Unknown error');
+      }
+    })();
   }
   async function handleDecline() {
     try {
@@ -158,17 +166,21 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
     }
   }
 
+  const headerLabel = isDriveRequest ? 'Drive request' : 'Invitation';
+
   return (
     <Card className="gap-2">
       <View className="flex-row items-center justify-between">
-        <Text variant="label">Invitation</Text>
+        <Text variant="label">{headerLabel}</Text>
         <Text variant="muted">{p.creator.display_name ?? p.creator.friend_code}</Text>
       </View>
       <Text variant="title">
         {p.origin_label ? `${p.origin_label} → ` : ''}{p.dest_label}
       </Text>
       <Text variant="muted">{formatDateTime(p.scheduled_for)}</Text>
-      {costEach !== null ? (
+      {isDriveRequest ? (
+        <Text variant="muted">They're asking you to drive. You'll pick your vehicle when you accept.</Text>
+      ) : costEach !== null ? (
         <View className="flex-row items-center justify-between">
           <Text variant="muted">Your share if you accept</Text>
           <Text variant="body">${costEach}</Text>
@@ -179,7 +191,11 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
       <View className="flex-row gap-2 pt-1">
         <View className="flex-1">
           <Button
-            label={costEach !== null ? `Accept · $${costEach}` : 'Accept'}
+            label={
+              isDriveRequest
+                ? 'Accept & drive'
+                : costEach !== null ? `Accept · $${costEach}` : 'Accept'
+            }
             onPress={handleAccept}
             loading={accept.isPending}
           />

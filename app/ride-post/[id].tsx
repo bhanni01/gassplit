@@ -349,8 +349,24 @@ export default function RidePostDetail() {
           </View>
         ) : null}
 
+        {amCreator || amJoined ? (
+          <Button
+            label="Open chat"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/ride-post/chat/[id]', params: { id: post!.id } })}
+          />
+        ) : null}
+
         {amCreator ? (
-          <Button label="Cancel post" variant="ghost" onPress={handleCancel} />
+          <View className="gap-2">
+            {!isDriverMode && drivers.length === 0 ? (
+              <Button
+                label="Request a driver"
+                onPress={() => router.push({ pathname: '/ride-post/request-driver/[id]', params: { id: post!.id } })}
+              />
+            ) : null}
+            <Button label="Cancel post" variant="ghost" onPress={handleCancel} />
+          </View>
         ) : amInvited ? (
           <View className="gap-2">
             <Button
