@@ -121,6 +121,35 @@ export function useCreateRidePost() {
   });
 }
 
+export type CreateDriverWantedInput = {
+  origin_label?: string;
+  dest_label: string;
+  scheduled_for: string;
+  notes?: string;
+  invited_user_ids: string[];
+};
+
+export function useCreateDriverWantedPost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreateDriverWantedInput): Promise<string> => {
+      const { data, error } = await supabase.rpc('create_driver_wanted_post', {
+        p_origin_label: input.origin_label ?? null,
+        p_dest_label: input.dest_label,
+        p_scheduled_for: input.scheduled_for,
+        p_notes: input.notes ?? null,
+        p_invited_user_ids: input.invited_user_ids,
+      });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ride-posts'] });
+      qc.invalidateQueries({ queryKey: ['my-ride-post-interests'] });
+    },
+  });
+}
+
 export function useJoinRidePost() {
   const qc = useQueryClient();
   return useMutation({
