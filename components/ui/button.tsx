@@ -35,7 +35,7 @@ export function Button({ label, variant = 'primary', loading, disabled, ...rest 
       className={`${BASE} ${v.container} ${disabled ? 'opacity-40' : ''}`}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? '#fff' : '#0a0a0a'} />
+        <ActivityIndicator color={variant === 'primary' ? '#EEEBE6' : '#0a0a0a'} />
       ) : (
         <Text className={v.label}>{label}</Text>
       )}

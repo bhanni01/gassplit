@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Screen, Text, Button, Card, Divider } from '@/components/ui';
+import { Screen, Text, Button, Card, Divider, Badge, type BadgeVariant } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
 import {
   useRidePosts,
@@ -81,7 +81,7 @@ function ConfirmedRideRow({ item, amDriver, myShare }: ConfirmedRideRowProps) {
       <Pressable>
         <Card className="gap-2">
           <View className="flex-row items-center justify-between">
-            <Text variant="label">{amDriver ? 'Driving' : 'Passenger'}</Text>
+            <Badge variant={amDriver ? 'driving' : 'riding'} />
             <Text variant="muted">{item.ride_code}</Text>
           </View>
           <Text variant="title">
@@ -143,6 +143,8 @@ function OpenPostCard({ post: p, amCreator, amJoined, myRole }: OpenPostCardProp
     p.joined_count, amJoined, amCreator, extrasTotal,
   );
 
+  const isMember = amCreator || amJoined;
+  const isSettled = isDriverMode || p.has_driver;
   const amDriver = (isDriverMode && amCreator) || myRole === 'driver';
   const collecting = amDriver && costEach !== null ? costEach * p.joined_count : null;
 
@@ -155,9 +157,13 @@ function OpenPostCard({ post: p, amCreator, amJoined, myRole }: OpenPostCardProp
         : 'If you join';
   const amountValue = amDriver ? collecting : costEach;
 
-  const topLabel = isDriverMode
-    ? (amCreator ? 'Open ride (yours)' : 'Open ride')
-    : (amCreator ? 'Looking for driver (yours)' : 'Looking for driver');
+  const badgeVariant: BadgeVariant = !isMember
+    ? 'open'
+    : !isSettled
+      ? 'planning'
+      : amDriver
+        ? 'driving'
+        : 'riding';
 
   const breakdown = renderBreakdown(p.distance_mi, p.mpg, p.price_per_gal, tolls, extras);
 
@@ -166,7 +172,7 @@ function OpenPostCard({ post: p, amCreator, amJoined, myRole }: OpenPostCardProp
       <Pressable>
         <Card className="gap-2">
           <View className="flex-row items-center justify-between">
-            <Text variant="label">{topLabel}</Text>
+            <Badge variant={badgeVariant} />
             <Text variant="muted">
               {amCreator ? (isDriverMode ? 'driver' : 'you') : (p.creator.display_name ?? p.creator.friend_code)}
             </Text>
@@ -277,12 +283,15 @@ function InvitationCard({ invitation }: { invitation: MyInvitation }) {
     }
   }
 
-  const headerLabel = isDriveRequest ? 'Drive request' : 'Invitation';
+  const subLabel = isDriveRequest ? 'Drive request' : 'Passenger invite';
 
   return (
     <Card className="gap-2">
       <View className="flex-row items-center justify-between">
-        <Text variant="label">{headerLabel}</Text>
+        <View className="flex-row items-center gap-2">
+          <Badge variant="pending" />
+          <Text variant="muted">{subLabel}</Text>
+        </View>
         <Text variant="muted">{p.creator.display_name ?? p.creator.friend_code}</Text>
       </View>
       <Text variant="title">

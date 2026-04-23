@@ -6,3 +6,4 @@ export { Card } from './card';
 export { Divider } from './divider';
 export { Header } from './header';
 export { DateTimeField } from './datetime-field';
+export { Badge, type BadgeVariant } from './badge';

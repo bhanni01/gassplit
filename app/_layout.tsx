@@ -42,7 +42,7 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: { backgroundColor: scheme === 'dark' ? '#0a0a0a' : '#fff' },
+            contentStyle: { backgroundColor: scheme === 'dark' ? '#0a0a0a' : '#EEEBE6' },
           }}
         >
           <Stack.Screen name="(auth)" />

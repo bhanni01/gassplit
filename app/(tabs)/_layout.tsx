@@ -14,7 +14,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: active,
         tabBarInactiveTintColor: inactive,
         tabBarStyle: {
-          backgroundColor: scheme === 'dark' ? '#0a0a0a' : '#fff',
+          backgroundColor: scheme === 'dark' ? '#0a0a0a' : '#EEEBE6',
           borderTopColor: scheme === 'dark' ? '#262626' : '#e5e5e5',
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '500' },
