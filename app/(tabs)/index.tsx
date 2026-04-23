@@ -293,15 +293,30 @@ export default function RidesScreen() {
 
   const [filter, setFilter] = useState<RidesFilter>('all');
 
-  const friendOpenPosts = (posts ?? []).filter((p) => p.creator_id !== userId);
-  const myOpenPosts = (posts ?? []).filter((p) => p.creator_id === userId);
+  // Classify ride_posts by my membership and whether the ride is "settled"
+  // (driver-mode posts are always settled; driver-wanted posts settle once a
+  // driver has accepted). A settled post I'm in = a confirmed ride for me,
+  // even though the row lives in ride_posts rather than rides.
+  const isMember = (p: RidePostWithCreator) =>
+    p.creator_id === userId || myInterests?.[p.id] === 'accepted';
+  const isSettled = (p: RidePostWithCreator) =>
+    p.kind === 'passengers_wanted' || p.has_driver;
+
+  const allPosts = posts ?? [];
+  // Posts I'm in but still waiting on something (typically no driver yet) —
+  // these are "open" from the user's perspective: still being planned.
+  const planningPosts = allPosts.filter((p) => isMember(p) && !isSettled(p));
+  // Posts I'm not in yet — browsable feed of friends' open rides.
+  const friendOpenPosts = allPosts.filter((p) => !isMember(p));
+  // Posts I'm in that are settled — count as confirmed rides for display.
+  const myConfirmedPosts = allPosts.filter((p) => isMember(p) && isSettled(p));
   const confirmedRides = rides ?? [];
 
   const showOpen = filter === 'all' || filter === 'open';
   const showConfirmed = filter === 'all' || filter === 'confirmed';
 
-  const hasOpen = friendOpenPosts.length > 0 || myOpenPosts.length > 0;
-  const hasConfirmed = confirmedRides.length > 0;
+  const hasOpen = friendOpenPosts.length > 0 || planningPosts.length > 0;
+  const hasConfirmed = confirmedRides.length > 0 || myConfirmedPosts.length > 0;
 
   return (
     <Screen padded={false}>
@@ -330,7 +345,7 @@ export default function RidesScreen() {
       <Divider />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {invitations && invitations.length > 0 ? (
+        {showOpen && invitations && invitations.length > 0 ? (
           <>
             <View className="px-6 pt-4 pb-1">
               <Text variant="label">Ride invitations</Text>
@@ -344,14 +359,19 @@ export default function RidesScreen() {
           </>
         ) : null}
 
-        {showOpen && myOpenPosts.length > 0 ? (
+        {showOpen && planningPosts.length > 0 ? (
           <>
             <View className="px-6 pt-4 pb-1">
-              <Text variant="label">Your open posts</Text>
+              <Text variant="label">Rides you're planning</Text>
             </View>
             <View className="px-6 py-3 gap-2">
-              {myOpenPosts.map((p) => (
-                <OpenPostCard key={p.id} post={p} amCreator={true} amJoined={false} />
+              {planningPosts.map((p) => (
+                <OpenPostCard
+                  key={p.id}
+                  post={p}
+                  amCreator={p.creator_id === userId}
+                  amJoined={myInterests?.[p.id] === 'accepted'}
+                />
               ))}
             </View>
             <Divider />
@@ -390,6 +410,14 @@ export default function RidesScreen() {
               </View>
             ) : (
               <View className="px-6 py-3 gap-2">
+                {myConfirmedPosts.map((p) => (
+                  <OpenPostCard
+                    key={p.id}
+                    post={p}
+                    amCreator={p.creator_id === userId}
+                    amJoined={myInterests?.[p.id] === 'accepted'}
+                  />
+                ))}
                 {confirmedRides.map((item) => {
                   const amDriver = item.driver_id === userId;
                   const myShare = myShares?.[item.id];
