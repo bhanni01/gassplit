@@ -3,7 +3,6 @@ import { Alert, Pressable, ScrollView, View, useColorScheme } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Path } from 'react-native-svg';
 import { Text, Input, Button, Card, Avatar } from '@/components/ui';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { useVehicles } from '@/hooks/useVehicles';
@@ -11,8 +10,14 @@ import { useRides, useMyParticipations } from '@/hooks/useRides';
 import { useSession } from '@/stores/session';
 import { pickAndUploadAvatar } from '@/lib/avatar';
 
-const HEADER_COLOR = '#3B5970';
-const ACCENT = '#60B0F0';
+// Palette (from colorscheme.png)
+const SKY = '#60B0F0';
+const OLIVE = '#9B9E39';
+const SLATE = '#3B5970';
+const RED = '#EF0802';
+const YELLOW = '#E8F000';
+const BROWN = '#703A38';
+const ACCENT = SKY;
 
 function formatDate(iso: string): string {
   try {
@@ -28,10 +33,12 @@ function formatDate(iso: string): string {
 function QuickAction({
   icon,
   label,
+  color,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
+  color: string;
   onPress: () => void;
 }) {
   return (
@@ -40,12 +47,34 @@ function QuickAction({
         style={{ borderColor: '#d9d6d0' }}
         className="h-20 rounded-2xl border items-center justify-center gap-1"
       >
-        <Ionicons name={icon} size={22} color={ACCENT} />
-        <Text style={{ color: ACCENT }} className="text-sm font-semibold">
+        <Ionicons name={icon} size={22} color={color} />
+        <Text style={{ color }} className="text-sm font-semibold">
           {label}
         </Text>
       </View>
     </Pressable>
+  );
+}
+
+function StatPill({
+  value,
+  label,
+  color,
+}: {
+  value: string;
+  label: string;
+  color: string;
+}) {
+  return (
+    <View
+      style={{ borderColor: '#d9d6d0' }}
+      className="flex-1 h-16 rounded-2xl border items-center justify-center"
+    >
+      <Text style={{ color, fontSize: 20, fontWeight: '700' }}>{value}</Text>
+      <Text variant="muted" className="text-[10px] uppercase tracking-wider">
+        {label}
+      </Text>
+    </View>
   );
 }
 
@@ -139,98 +168,108 @@ export default function ProfileScreen() {
     });
   }, [rides, myShares, userId]);
 
+  const stats = useMemo(() => {
+    const all = rides ?? [];
+    const driven = all.filter((r) => r.driver_id === userId).length;
+    const ridden = all.length - driven;
+    const owed = Object.values(myShares ?? {}).reduce((sum, n) => sum + Math.ceil(Number(n)), 0);
+    return { driven, ridden, owed };
+  }, [rides, myShares, userId]);
+
   const paperBg = scheme === 'dark' ? '#0a0a0a' : '#EEEBE6';
   const insets = useSafeAreaInsets();
-  // Compact arc header — just enough room for the QR icon.
-  const headerTopInset = insets.top;
-  const headerContentHeight = 48;
-  const headerArcHeight = 48;
-  const headerHeight = headerTopInset + headerContentHeight + headerArcHeight;
 
   return (
     <View style={{ flex: 1, backgroundColor: paperBg }}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 40, paddingTop: insets.top + 20 }}
       >
-        {/* Arc header (inside ScrollView so avatar's negative margin overlaps cleanly) */}
-        <View style={{ height: headerHeight }}>
-          <Svg
-            width="100%"
-            height={headerHeight}
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            style={{ position: 'absolute', top: 0, left: 0 }}
-          >
-            <Path d="M 0 0 L 100 0 L 100 72 Q 50 108 0 72 Z" fill={HEADER_COLOR} />
-          </Svg>
-          <View
-            style={{
-              paddingTop: headerTopInset + 12,
-              paddingHorizontal: 24,
-            }}
-          >
-            <View className="flex-row items-start justify-end">
-              <Pressable
-                onPress={() => router.push('/qr/share')}
-                hitSlop={8}
+        {/* Avatar with QR badge — tap avatar to change photo, tap QR to share */}
+        <View style={{ alignItems: 'center' }}>
+          <View style={{ position: 'relative' }}>
+            <Pressable
+              onPress={handleChangePhoto}
+              disabled={uploadingPhoto}
+              style={{
+                backgroundColor: paperBg,
+                padding: 4,
+                borderRadius: 100,
+              }}
+              accessibilityLabel="Change profile photo"
+            >
+              <Avatar
+                url={profile?.avatar_url}
+                name={profile?.display_name}
+                seed={profile?.id}
+                size={96}
+              />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/qr/share')}
+              hitSlop={6}
+              style={{
+                position: 'absolute',
+                bottom: 0,
+                right: 0,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: paperBg,
+                padding: 3,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              accessibilityLabel="Show my QR code"
+            >
+              <View
                 style={{
-                  backgroundColor: 'rgba(238,235,230,0.15)',
-                  height: 36,
-                  width: 36,
-                  borderRadius: 18,
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
+                  backgroundColor: ACCENT,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
-                accessibilityLabel="Show my QR code"
               >
-                <Ionicons name="qr-code-outline" size={20} color="#EEEBE6" />
-              </Pressable>
-            </View>
+                <Ionicons name="qr-code-outline" size={16} color="#0a0a0a" />
+              </View>
+            </Pressable>
           </View>
+          {uploadingPhoto ? <Text variant="muted" className="text-xs pt-2">Uploading…</Text> : null}
         </View>
 
-        {/* Floating avatar — tap to change photo */}
-        <View style={{ alignItems: 'center', marginTop: -56 }}>
-          <Pressable
-            onPress={handleChangePhoto}
-            disabled={uploadingPhoto}
-            style={{
-              backgroundColor: paperBg,
-              padding: 4,
-              borderRadius: 100,
-            }}
-            accessibilityLabel="Change profile photo"
-          >
-            <Avatar
-              url={profile?.avatar_url}
-              name={profile?.display_name}
-              seed={profile?.id}
-              size={96}
-            />
-          </Pressable>
-          <View className="items-center pt-3">
-            <Text variant="title">{profile?.display_name ?? 'Your name'}</Text>
-            <Text variant="muted">@{profile?.friend_code ?? '—'}</Text>
-            {uploadingPhoto ? <Text variant="muted" className="text-xs pt-1">Uploading…</Text> : null}
-          </View>
+        {/* Name + handle, plain */}
+        <View className="px-6 pt-4 items-center">
+          <Text variant="title">{profile?.display_name ?? 'Your name'}</Text>
+          <Text variant="muted">@{profile?.friend_code ?? '—'}</Text>
+        </View>
+
+        {/* Stats strip */}
+        <View className="px-6 pt-3 flex-row gap-2">
+          <StatPill value={String(stats.driven)} label="Driven" color={OLIVE} />
+          <StatPill value={String(stats.ridden)} label="Ridden" color={SLATE} />
+          <StatPill value={`$${stats.owed}`} label="Owed" color={RED} />
         </View>
 
         {/* Quick actions */}
-        <View className="px-6 pt-5 flex-row gap-2">
+        <View className="px-6 pt-3 flex-row gap-2">
           <QuickAction
             icon="create-outline"
             label="Edit"
+            color={SKY}
             onPress={() => setEditing(true)}
           />
           <QuickAction
             icon="people-outline"
             label="Friends"
+            color={BROWN}
             onPress={() => router.push('/(tabs)/friends')}
           />
           <QuickAction
             icon="add"
             label="Vehicle"
+            color={OLIVE}
             onPress={() => router.push('/vehicle/new')}
           />
         </View>
@@ -280,9 +319,12 @@ export default function ProfileScreen() {
         {/* Vehicles */}
         <View className="px-6 pt-6">
           <View className="flex-row items-center justify-between pb-2">
-            <Text variant="label">Your vehicles</Text>
+            <View className="flex-row items-center gap-2">
+              <Ionicons name="car-outline" size={16} color={OLIVE} />
+              <Text variant="label">Your vehicles</Text>
+            </View>
             <Pressable onPress={() => router.push('/vehicle/new')}>
-              <Text style={{ color: ACCENT }} className="font-semibold">+ Add</Text>
+              <Text style={{ color: OLIVE }} className="font-semibold">+ Add</Text>
             </Pressable>
           </View>
           {!vehicles || vehicles.length === 0 ? (
@@ -298,7 +340,7 @@ export default function ProfileScreen() {
                   <Pressable>
                     <Card className="flex-row items-center gap-3">
                       <View
-                        style={{ backgroundColor: ACCENT }}
+                        style={{ backgroundColor: OLIVE }}
                         className="h-10 w-10 rounded-full items-center justify-center"
                       >
                         <Ionicons name="car-outline" size={20} color="#0a0a0a" />
@@ -319,7 +361,10 @@ export default function ProfileScreen() {
 
         {/* Recent rides / activity */}
         <View className="px-6 pt-6">
-          <Text variant="label" className="pb-2">Recent rides</Text>
+          <View className="flex-row items-center gap-2 pb-2">
+            <Ionicons name="receipt-outline" size={16} color={SLATE} />
+            <Text variant="label">Recent rides</Text>
+          </View>
           {recentActivity.length === 0 ? (
             <Text variant="muted">No rides yet.</Text>
           ) : (
@@ -333,7 +378,7 @@ export default function ProfileScreen() {
                   <Pressable>
                     <Card className="flex-row items-center gap-3">
                       <View
-                        style={{ backgroundColor: r.amDriver ? '#9B9E39' : '#3B5970' }}
+                        style={{ backgroundColor: r.amDriver ? OLIVE : SLATE }}
                         className="h-10 w-10 rounded-full items-center justify-center"
                       >
                         <Ionicons
@@ -350,7 +395,7 @@ export default function ProfileScreen() {
                         <Text variant="muted" className="text-xs">{formatDate(r.date)}</Text>
                       </View>
                       <Text
-                        style={{ color: r.amDriver ? '#2E8B57' : '#EF0802', fontSize: 16, fontWeight: '700' }}
+                        style={{ color: r.amDriver ? OLIVE : RED, fontSize: 16, fontWeight: '700' }}
                       >
                         {r.amDriver ? '+' : '-'} ${r.amount}
                       </Text>
