@@ -87,6 +87,7 @@ export type RidePost = {
   max_seats: number | null;
   tolls_amount: number;
   extras_amount: number;
+  ride_code: string;
   created_at: string;
 };
 

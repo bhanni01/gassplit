@@ -217,6 +217,13 @@ export default function RidePostDetail() {
 
         {showCostCard ? (
           <Card className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text variant="muted">Code</Text>
+              <Text variant="title" style={{ letterSpacing: 2, fontFamily: 'Courier' }}>
+                {post.ride_code}
+              </Text>
+            </View>
+            <Divider />
             <View className="flex-row justify-between">
               <Text variant="muted">Distance</Text>
               <Text variant="body">{post.distance_mi ? `${Number(post.distance_mi).toFixed(1)} mi` : '—'}</Text>
@@ -322,7 +329,14 @@ export default function RidePostDetail() {
             ) : null}
           </Card>
         ) : (
-          <Card>
+          <Card className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text variant="muted">Code</Text>
+              <Text variant="title" style={{ letterSpacing: 2, fontFamily: 'Courier' }}>
+                {post.ride_code}
+              </Text>
+            </View>
+            <Divider />
             <Text variant="muted">Cost will be set once someone offers to drive.</Text>
           </Card>
         )}

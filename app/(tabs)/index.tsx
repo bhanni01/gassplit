@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Screen, Text, Card, Divider, Badge, AvatarStack, type BadgeVariant } from '@/components/ui';
+import { Screen, Text, Button, Card, Divider, Badge, AvatarStack, type BadgeVariant } from '@/components/ui';
 import { useRides, useMyParticipations } from '@/hooks/useRides';
 import {
   useRidePosts,
@@ -516,7 +516,7 @@ export default function RidesScreen() {
         <ActionTile
           icon="enter-outline"
           label="Join"
-          hint="Code / QR"
+          hint="Enter code"
           onPress={() => router.push('/ride/join')}
         />
       </View>

@@ -3,6 +3,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen, Text, Input, Button, Card, Header, DateTimeField, Divider } from '@/components/ui';
+import { FriendPickerGrid } from '@/components/ride/friend-picker-grid';
 import { useCreateRidePost, useCreateDriverWantedPost } from '@/hooks/useRidePosts';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useFriends } from '@/hooks/useFriends';
@@ -145,29 +146,63 @@ export default function NewRidePost() {
 
         <View className="gap-3">
           <Text variant="label">I am</Text>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <Button
-                label="Driving"
-                variant={kind === 'passengers_wanted' ? 'primary' : 'secondary'}
-                onPress={() => setKind('passengers_wanted')}
+          <View
+            style={{ borderColor: '#d9d6d0' }}
+            className="flex-row rounded-2xl overflow-hidden border"
+          >
+            <Pressable
+              onPress={() => setKind('passengers_wanted')}
+              style={{ backgroundColor: kind === 'passengers_wanted' ? ACCENT : 'transparent' }}
+              className="flex-1 py-3 flex-row items-center justify-center gap-2 active:opacity-70"
+            >
+              <Ionicons
+                name="car-sport-outline"
+                size={18}
+                color={kind === 'passengers_wanted' ? '#0a0a0a' : ACCENT}
               />
-            </View>
-            <View className="flex-1">
-              <Button
-                label="Looking for driver"
-                variant={kind === 'driver_wanted' ? 'primary' : 'secondary'}
-                onPress={() => setKind('driver_wanted')}
+              <Text
+                style={{
+                  color: kind === 'passengers_wanted' ? '#0a0a0a' : ACCENT,
+                  fontWeight: '600',
+                }}
+              >
+                Driving
+              </Text>
+            </Pressable>
+            <View style={{ width: 1, backgroundColor: '#d9d6d0' }} />
+            <Pressable
+              onPress={() => setKind('driver_wanted')}
+              style={{ backgroundColor: kind === 'driver_wanted' ? ACCENT : 'transparent' }}
+              className="flex-1 py-3 flex-row items-center justify-center gap-2 active:opacity-70"
+            >
+              <Ionicons
+                name="person-outline"
+                size={18}
+                color={kind === 'driver_wanted' ? '#0a0a0a' : ACCENT}
               />
-            </View>
+              <Text
+                style={{
+                  color: kind === 'driver_wanted' ? '#0a0a0a' : ACCENT,
+                  fontWeight: '600',
+                }}
+              >
+                Looking for driver
+              </Text>
+            </Pressable>
           </View>
         </View>
 
-        <Card className="gap-4">
-          <Input label="From" value={originLabel} onChangeText={setOriginLabel} placeholder="Seattle, WA" />
-          <Input label="To" value={destLabel} onChangeText={setDestLabel} placeholder="Portland, OR" />
-          <DateTimeField label="When" value={scheduledFor} onChange={setScheduledFor} />
-        </Card>
+        <View className="gap-3">
+          <View className="flex-row items-center gap-2">
+            <Ionicons name="map-outline" size={18} color={ACCENT} />
+            <Text variant="label">Trip</Text>
+          </View>
+          <Card className="gap-4">
+            <Input label="From" value={originLabel} onChangeText={setOriginLabel} placeholder="Seattle, WA" />
+            <Input label="To" value={destLabel} onChangeText={setDestLabel} placeholder="Portland, OR" />
+            <DateTimeField label="When" value={scheduledFor} onChange={setScheduledFor} />
+          </Card>
+        </View>
 
         {kind === 'passengers_wanted' ? (
           <>
@@ -176,7 +211,10 @@ export default function NewRidePost() {
             </Card>
 
             <View className="gap-3">
-              <Text variant="label">Vehicle</Text>
+              <View className="flex-row items-center gap-2">
+                <Ionicons name="car-outline" size={18} color={ACCENT} />
+                <Text variant="label">Vehicle</Text>
+              </View>
               {vehicles && vehicles.length > 0 ? (
                 vehicles.map((v) => (
                   <Pressable key={v.id} onPress={() => setVehicleId(v.id === vehicleId ? undefined : v.id)}>
@@ -211,7 +249,10 @@ export default function NewRidePost() {
             <Divider />
 
             <Card className="gap-2">
-              <Text variant="label">Cost preview (if fully booked)</Text>
+              <View className="flex-row items-center gap-2">
+                <Ionicons name="receipt-outline" size={18} color={ACCENT} />
+                <Text variant="label">Cost preview (if fully booked)</Text>
+              </View>
               {preview ? (
                 <>
                   <View className="flex-row justify-between">
@@ -241,31 +282,29 @@ export default function NewRidePost() {
             </Card>
 
             <View className="gap-3">
-              <Text variant="label">Invite friends (optional)</Text>
+              <View className="flex-row items-center gap-2">
+                <Ionicons name="people-outline" size={18} color={ACCENT} />
+                <Text variant="label">Invite friends · {invited.size} selected</Text>
+              </View>
               <Text variant="muted">They'll get an invitation they can accept or decline.</Text>
               {!friends || friends.length === 0 ? (
                 <Text variant="muted">You don't have any friends yet.</Text>
               ) : (
-                friends.map((f) => {
-                  const on = invited.has(f.id);
-                  return (
-                    <Pressable key={f.id} onPress={() => toggleInvite(f.id)}>
-                      <Card
-                        style={on ? { borderColor: ACCENT, borderWidth: 2 } : undefined}
-                        className="flex-row items-center justify-between"
-                      >
-                        <Text variant="body">{f.display_name ?? `@${f.friend_code}`}</Text>
-                        {on ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : null}
-                      </Card>
-                    </Pressable>
-                  );
-                })
+                <FriendPickerGrid
+                  friends={friends}
+                  selected={invited}
+                  onToggle={toggleInvite}
+                />
               )}
             </View>
 
             <Divider />
-            <Card>
-              <Text variant="muted">
+            <Card
+              style={{ borderColor: ACCENT }}
+              className="flex-row items-start gap-2"
+            >
+              <Ionicons name="information-circle-outline" size={20} color={ACCENT} />
+              <Text variant="muted" className="flex-1">
                 Cost locks in once a driver volunteers — their vehicle's MPG sets the total.
               </Text>
             </Card>

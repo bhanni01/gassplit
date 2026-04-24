@@ -1,12 +1,13 @@
 import { useMemo, useState, useEffect } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, Input, Button, Card, Divider, DateTimeField } from '@/components/ui';
-
-const ACCENT = '#60B0F0';
+import { FriendPickerGrid } from './friend-picker-grid';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useFriends } from '@/hooks/useFriends';
 import { calculateRideCost } from '@/lib/cost';
+
+const ACCENT = '#60B0F0';
 
 export type RideFormInitial = {
   origin_label: string;
@@ -127,7 +128,10 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
       </Card>
 
       <View className="gap-3">
-        <Text variant="label">Vehicle</Text>
+        <View className="flex-row items-center gap-2">
+          <Ionicons name="car-outline" size={18} color={ACCENT} />
+          <Text variant="label">Vehicle</Text>
+        </View>
         {vehicles && vehicles.length > 0 ? (
           vehicles.map((v) => (
             <Pressable key={v.id} onPress={() => setVehicleId(v.id === vehicleId ? undefined : v.id)}>
@@ -158,29 +162,17 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
       </Card>
 
       <View className="gap-3">
-        <Text variant="label">Passengers</Text>
+        <View className="flex-row items-center gap-2">
+          <Ionicons name="people-outline" size={18} color={ACCENT} />
+          <Text variant="label">Passengers · {selected.size} selected</Text>
+        </View>
         {!friends || friends.length === 0 ? (
           <Text variant="muted">Add friends first to invite them.</Text>
         ) : (
-          <FlatList
-            data={friends}
-            scrollEnabled={false}
-            keyExtractor={(f) => f.id}
-            ItemSeparatorComponent={() => <View className="h-2" />}
-            renderItem={({ item }) => {
-              const on = selected.has(item.id);
-              return (
-                <Pressable onPress={() => toggle(item.id)}>
-                  <Card
-                    style={on ? { borderColor: ACCENT, borderWidth: 2 } : undefined}
-                    className="flex-row items-center justify-between"
-                  >
-                    <Text variant="body">{item.display_name ?? `@${item.friend_code}`}</Text>
-                    {on ? <Ionicons name="checkmark-circle" size={22} color={ACCENT} /> : null}
-                  </Card>
-                </Pressable>
-              );
-            }}
+          <FriendPickerGrid
+            friends={friends}
+            selected={selected}
+            onToggle={toggle}
           />
         )}
       </View>
@@ -188,7 +180,10 @@ export function RideForm({ initial, submitLabel, submitLoading, onSubmit }: Prop
       <Divider />
 
       <Card className="gap-2">
-        <Text variant="label">Preview</Text>
+        <View className="flex-row items-center gap-2">
+          <Ionicons name="receipt-outline" size={18} color={ACCENT} />
+          <Text variant="label">Preview</Text>
+        </View>
         {preview ? (
           <>
             <View className="flex-row justify-between">

@@ -69,10 +69,20 @@ export default function RideDetail() {
           <Text variant="display">
             {ride.origin_label ? `${ride.origin_label} → ` : ''}{ride.dest_label}
           </Text>
-          <Text variant="muted">{formatDateTime(ride.scheduled_for)} · Code {ride.ride_code}</Text>
+          <Text variant="muted">{formatDateTime(ride.scheduled_for)}</Text>
         </View>
 
         <Card className="gap-3">
+          <View className="flex-row items-center justify-between">
+            <Text variant="muted">Code</Text>
+            <Text
+              variant="title"
+              style={{ letterSpacing: 2, fontFamily: 'Courier' }}
+            >
+              {ride.ride_code}
+            </Text>
+          </View>
+          <Divider />
           <View className="flex-row justify-between">
             <Text variant="muted">Distance</Text>
             <Text variant="body">{Number(ride.distance_mi).toFixed(1)} mi</Text>

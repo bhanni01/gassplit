@@ -88,20 +88,20 @@ function MessageRow({
       <View
         style={{
           maxWidth: '80%',
-          backgroundColor: mine ? ACCENT : 'transparent',
+          backgroundColor: mine ? MINE_BUBBLE : THEIR_BUBBLE,
         }}
-        className={`rounded-2xl px-4 py-2 ${
-          mine ? '' : 'border border-line dark:border-[#262626]'
-        }`}
+        className="rounded-2xl px-4 py-2"
       >
-        <Text className={mine ? 'text-ink' : 'text-ink dark:text-paper'}>
-          {m.content}
-        </Text>
+        <Text style={{ color: '#EEEBE6' }}>{m.content}</Text>
       </View>
       <View className="flex-row items-center gap-2 mt-1">
         <Text variant="muted" className="text-xs">{formatTime(m.created_at)}</Text>
         {mine && showReceipt ? (
-          <Text variant="muted" className="text-xs">
+          <Text
+            className="text-xs"
+            style={{ color: readByOthers ? READ_COLOR : undefined, fontWeight: readByOthers ? '700' : '400' }}
+            variant={readByOthers ? undefined : 'muted'}
+          >
             · {readByOthers ? 'Read' : 'Delivered'}
           </Text>
         ) : null}
@@ -190,8 +190,8 @@ export default function RidePostChat() {
             className="pr-4 h-12 flex-row items-center gap-1 active:opacity-70"
             accessibilityLabel="See members"
           >
-            <Ionicons name="people-outline" size={22} color={ACCENT} />
-            <Text style={{ color: ACCENT }} className="font-semibold">
+            <Ionicons name="people-outline" size={22} color={MEMBERS_COLOR} />
+            <Text style={{ color: MEMBERS_COLOR }} className="font-semibold">
               Members
             </Text>
           </Pressable>
@@ -201,7 +201,7 @@ export default function RidePostChat() {
         {post ? (
           <View className="px-6 pb-3">
             <View
-              style={{ backgroundColor: '#3B5970' }}
+              style={{ backgroundColor: BANNER_BG }}
               className="rounded-2xl p-4 gap-1"
             >
               <Text style={{ color: '#EEEBE6', opacity: 0.75, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>
@@ -215,7 +215,7 @@ export default function RidePostChat() {
                   {post.origin_label ? `${post.origin_label} → ` : ''}{post.dest_label}
                 </Text>
                 {relWhen ? (
-                  <Text style={{ color: ACCENT, fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: COUNTDOWN_COLOR, fontSize: 12, fontWeight: '700' }}>
                     {relWhen}
                   </Text>
                 ) : null}
